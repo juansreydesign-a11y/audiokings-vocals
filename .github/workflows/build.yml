@@ -35,6 +35,10 @@ jobs:
         shell: pwsh
         run: |
           choco install innosetup -y --no-progress
+
+          # Generate installer images with Python (no asset files needed in the repo)
+          python3 installer/make_installer_assets.py
+
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=3.8.0" "installer\AudiokingsVocals.iss"
           if (Test-Path dist) { Get-ChildItem dist } else { Write-Warning "dist folder not found after ISCC" }
