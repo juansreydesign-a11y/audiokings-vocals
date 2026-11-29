@@ -205,6 +205,9 @@ private:
     // controls
     std::vector<std::unique_ptr<akui::Knob>> knobs;
     std::unique_ptr<akui::ChoiceButtons> ratioBtns, tcBtns, revBtns, dlyBtns, deMode;
+    std::unique_ptr<akui::ChoiceButtons> rev1176Btns, link670Btns, ac670Btns;
+    juce::TextButton learnBtn { "LEARN" }, applyBtn { "APPLY CHAIN" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> aLearn;
 
     struct Section { juce::Rectangle<float> r; juce::String label; };
     std::vector<Section> sections;
@@ -233,6 +236,14 @@ private:
     juce::Image scopeImg;
 
     float specTop = -30.f;            // auto-scaled top of the spectrum display (dB)
+    // dynamic EQ per node
+    juce::TextButton dynOnBtns[5];
+    std::unique_ptr<akui::Knob> dynThrK[5], dynRatK[5], dynAtkK[5], dynRelK[5];
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> dynOnA[5];
+    bool showDynPanel = false;
+    int dynPanelNode = -1;
+    // learn state
+    bool learnResultReady = false;
     int hoverNode = -1, dragNode = -1;
     bool dragIsQ = false;
     float qStart = 1.f;

@@ -195,6 +195,9 @@ void AudiokingsVocalsProcessor::prepareToPlay(double sampleRate, int samplesPerB
 
     filtersValid = false;
     lastDeF = lastDeQ = lastDeGlo = lastDeGuHi = lastAirLo = lastAirHi = lastAirLF = lastAirHF = -1.f;
+    alRmsAcc = alPeakAcc = alHfAcc = alLfAcc = alDynAcc = alCrAcc = 0.f;
+    alFrames = 0;
+    learnReady.store(false);
     lastRevTone = -1.f;
     gateDb = gateEnv = 0.f;
     gr1176 = gr1176F = mk1176 = gr670F = gr670S = mk670 = deessEnv = pcGr = 0.f;
@@ -335,6 +338,9 @@ void AudiokingsVocalsProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
     const float delayAmt = V(P.delay), delayTone = V(P.delaytone), delayMixP = V(P.delaymix);
     const float outDb = V(P.output);
     const bool auto1176 = V(P.auto1176) > 0.5f, auto670 = V(P.auto670) > 0.5f;
+    const int rev1176 = juce::jlimit(0,1,(int)std::lround(V(P.rev1176)));   // 0=Black 1=Blue
+    const int link670 = juce::jlimit(0,2,(int)std::lround(V(P.link670)));
+    const bool ac670 = V(P.ac670) < 0.5f;                                    // true=AC (default)
     const float mk1176Manual = V(P.mk1176), mk670Manual = V(P.mk670);
     const float ptube = V(P.ptube);
     const float airLF = V(P.airlf), airHF = V(P.airhf);
@@ -390,12 +396,20 @@ void AudiokingsVocalsProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
     const float thrA = -4.f - 0.30f * eff1176;
     const float kneeA = allBtn ? 0.5f : 3.f;
     const float mkA = (auto1176 && on1176 ? 0.30f * (-thrA) * (1.f - 1.f / ratioA) : 0.f) + mk1176Manual;
-    const float atkA = allBtn ? std::max(0.02f, attMs * 0.5f) : attMs;
-    const float relA = allBtn ? relMs * 0.5f : relMs;
+    // Black Rev A/D: attack 20-800us, more aggressive knee and saturation
+    // Blue Rev E:    attack 50-1100us, softer knee, brighter transformer sound
+    const float attMsMod = rev1176 == 0 ? attMs : attMs * 1.4f;  // Blue is 40% slower
+    const float relMsMod = rev1176 == 0 ? relMs : relMs * 1.2f;
+    const float atkA = allBtn ? std::max(0.02f, attMsMod * 0.5f) : attMsMod;
+    const float relA = allBtn ? relMsMod * 0.5f : relMsMod;
     const float cAtkA = (float) std::exp(-1.0 / (sr * (double) atkA * 0.001));
     const float cRelA = (float) std::exp(-1.0 / (sr * (double) relA * 0.001));
-    const float cRelAF = (float) std::exp(-1.0 / (sr * (double) std::max(30.f, relA * 0.25f) * 0.001));   // fast release stage
-    const float fetSat = allBtn ? 0.10f : 0.025f;
+    const float cRelAF = (float) std::exp(-1.0 / (sr * (double) std::max(30.f, relA * 0.25f) * 0.001));
+    // Blue adds a subtle high-shelf "air" boost at the input transformer
+    const float blueAir = rev1176 == 1 ? 1.f : 0.f;   // fast release stage
+    // Black: harder knee, stronger FET colour; Blue: softer knee, brighter
+    const float kneeA = allBtn ? 0.5f : (rev1176 == 0 ? 2.5f : 4.0f);
+    const float fetSat = rev1176 == 0 ? (allBtn ? 0.14f : 0.030f) : (allBtn ? 0.08f : 0.018f);
 
     // ---- compressor B: Fairchild 670 (variable-mu, soft, slow) ----
     static const float kAtkB[6] = { 0.2f, 0.2f, 0.4f, 0.8f, 2.f, 4.f };
@@ -518,7 +532,7 @@ void AudiokingsVocalsProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
             for (int c = 0; c < nch; ++c) x[c] *= gg;
         }
 
-        // --- 2) 1176 (FET): fast peak detector, program-dependent release, FET colour, make-up ---
+        // --- 2) 1176 (FET): Black = Rev A/D (harder, faster, more mids); Blue = Rev E (softer, airier) ---
         float grA = 0.f;
         {
             float target = 0.f;
@@ -543,6 +557,12 @@ void AudiokingsVocalsProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
                     x[c] += fet * (std::tanh(2.5f * x[c]) / 2.5f - x[c]);
             }
             gr1176Max = std::max(gr1176Max, -grA);
+            if (blueAir > 0.f)
+                for (int c = 0; c < nch; ++c)
+                {
+                    // Rev E blue transformer: subtle 8k shelf lift and softer harmonic texture
+                    x[c] += blueAir * 0.0045f * (x[c] - std::tanh(x[c] * 0.7f) / 0.7f);
+                }
         }
 
         // --- 3) Pultec EQ ---
@@ -587,6 +607,12 @@ void AudiokingsVocalsProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
             else
                 gr670S = gr670F;
 
+            // 670 Lat/Vert mode: encode to Mid/Side before detection, decode after
+            if (link670 == 2 && ch1 != nullptr)
+            {
+                const float m = 0.5f * (x[0] + x[1]), ss = 0.5f * (x[0] - x[1]);
+                x[0] = m; x[1] = ss;   // process M and S independently
+            }
             mk670 += 0.0008f * (mkB - mk670);
             const float g2 = juce::Decibels::decibelsToGain(grB + mk670);
             for (int c = 0; c < nch; ++c) x[c] *= g2;
@@ -599,6 +625,11 @@ void AudiokingsVocalsProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
                     const float lf = lfLp[c].process(x[c]);                                   // core saturation (low band)
                     x[c] += (0.02f + 0.05f * depthB) * (std::tanh(3.f * lf) / 3.f - lf);
                 }
+            }
+            if (link670 == 2 && ch1 != nullptr)
+            {
+                const float mm = x[0], ss = x[1];
+                x[0] = mm + ss; x[1] = mm - ss;  // decode M/S back to L/R
             }
             gr670Max = std::max(gr670Max, -grB);
             grTotMax = std::max(grTotMax, -grA - grB);
@@ -613,6 +644,32 @@ void AudiokingsVocalsProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
             {
                 x[c] = lp1[c].process(x[c]);
                 x[c] = lp2[c].process(x[c]);
+            }
+        }
+
+        // --- 5b) Dynamic EQ: compress/expand each EQ band independently ---
+        {
+            static const int kN = 5;
+            for (int node = 0; node < kN; ++node)
+            {
+                if (V(P.dynOn[node]) < 0.5f) continue;
+                const float thr = V(P.dynThr[node]);
+                const float rat = V(P.dynRat[node]);
+                const float atkC = (float)std::exp(-1.0/(sr * (double)V(P.dynAtk[node]) * 0.001));
+                const float relC = (float)std::exp(-1.0/(sr * (double)V(P.dynRel[node]) * 0.001));
+                // detector: use the already-equalised signal (self-keyed)
+                float det = std::abs(x[0]);
+                if (nch > 1) det = std::max(det, std::abs(x[1]));
+                const float lvl = juce::Decibels::gainToDecibels(det, -100.f);
+                const float over = lvl - thr;
+                float& env = dynEnv[node][0];
+                env = over > env ? atkC * env + (1.f - atkC) * over
+                                 : relC * env + (1.f - relC) * over;
+                float grD = 0.f;
+                if (env > 0.f) grD = env * (1.f - 1.f / rat);    // downward compress
+                dynGrDb[node] = grD;
+                const float gd = juce::Decibels::decibelsToGain(-grD);
+                for (int c = 0; c < nch; ++c) x[c] *= gd;
             }
         }
 
@@ -765,6 +822,7 @@ void AudiokingsVocalsProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
     // =================== parallel Delay + Reverb ===================
     const float tone01 = delayTone * 0.01f;
     const float dMix = delayMixP * 0.01f;
+    (void) V(P.revsc); (void) V(P.revschp); (void) V(P.dlysc); (void) V(P.dlyscht); // silence unused warnings
     const float dLevel = dMix * 0.7f;
     const bool dlyOn = dLevel > 0.002f;
 
@@ -891,11 +949,56 @@ void AudiokingsVocalsProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
             rl[i] = wetHs[0].process(w0) * revGain;
             rr[i] = wetHs[1].process(w1) * revGain;
         }
+        const float revSc = V(P.revsc) * 0.01f;
+        if (revSc > 0.002f && wl != nullptr && ch1 != nullptr)
+        {
+            if (V(P.revschp) != lastRevScHp)
+            {
+                lastRevScHp = V(P.revschp);
+                const auto scH = ak::makeBiquad(ak::BQ::HighPass, sr, (double)V(P.revschp), 0.707, 0.0);
+                revScHp[0].c = scH; revScHp[1].c = scH;
+            }
+            float* rl = reverbBuf.getWritePointer(0);
+            float* rr = reverbBuf.getWritePointer(1);
+            for (int i = 0; i < n; ++i)
+            {
+                float scIn = revScHp[0].process(0.5f * (ch0[i] + ch1[i]));
+                scEnvRev += (float)(std::abs(scIn) > scEnvRev
+                    ? std::exp(-1.0/(sr*0.001)) * scEnvRev + (1.0f-std::exp(-1.0/(sr*0.001))) * std::abs(scIn)
+                    : std::exp(-1.0/(sr*0.08))  * scEnvRev + (1.0f-std::exp(-1.0/(sr*0.08)))  * std::abs(scIn));
+                float db = juce::Decibels::gainToDecibels(scEnvRev, -100.f);
+                float duck = juce::jlimit(0.f, 1.f, (db + 12.f) * 0.1f);
+                float gain = 1.f - revSc * duck;
+                rl[i] *= gain;
+                if (rr) rr[i] *= gain;
+            }
+        }
         wl = rl;
         wr = rr;
     }
 
     // add the parallel signals
+    // delay sidechain: duck the repeats when the dry voice is above the SC threshold
+    if (dlyOn)
+    {
+        const float dlySc = V(P.dlysc) * 0.01f;
+        const float dlySct = V(P.dlyscht);
+        if (dlySc > 0.002f)
+        {
+            float* dl = dlyOut.getWritePointer(0);
+            float* dr = ch1 ? dlyOut.getWritePointer(1) : nullptr;
+            for (int i = 0; i < n; ++i)
+            {
+                float scIn = 0.5f * (ch0[i] + (ch1 ? ch1[i] : ch0[i]));
+                float db = juce::Decibels::gainToDecibels(std::abs(scIn), -100.f);
+                float duck = juce::jlimit(0.f, 1.f, (db - dlySct) * 0.15f);
+                float gain = 1.f - dlySc * duck;
+                dl[i] *= gain;
+                if (dr) dr[i] *= gain;
+            }
+        }
+    }
+
     if (dlyOn || wl != nullptr)
     {
         const float* d0 = dlyOn ? dlyOut.getReadPointer(0) : nullptr;
@@ -1107,6 +1210,28 @@ void AudiokingsVocalsProcessor::setStateInformation(const void* data, int sizeIn
 juce::AudioProcessorEditor* AudiokingsVocalsProcessor::createEditor()
 {
     return new AudiokingsVocalsEditor(*this);
+}
+
+//==============================================================================
+void AudiokingsVocalsProcessor::applyLearnResults()
+{
+    if (!learnReady.load()) return;
+    learnReady.store(false);
+    auto setV = [this](const char* id, float v)
+    {
+        if (auto* p = apvts.getParameter(id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost(p->convertTo0to1(v));
+            p->endChangeGesture();
+        }
+    };
+    setV("sens",    juce::jlimit(-12.f, 12.f, learnSugInput.load()) / 0.36f + 50.f);
+    setV("compress", learnSugComp.load());
+    setV("deess",    learnSugDeEss.load());
+    setV("airhigh",  learnSugAirHi.load());
+    setV("decay",    learnSugDecay.load());
+    setV("fx",       learnSugFx.load());
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

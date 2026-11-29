@@ -546,6 +546,8 @@ void MainView::resized()
     meterPanel = { 948.f, 72.f, 556.f, 322.f };
     eqPlot = eqPanel.reduced(18.f, 0.f).withTrimmedTop(62.f).withTrimmedBottom(30.f);
     lpBtn.setBounds((int) eqPanel.getRight() - 18 - 96, (int) eqPanel.getY() + 8, 96, 24);
+    learnBtn.setBounds(954, 16, 72, 32);
+    applyBtn.setBounds(1030, 16, 100, 32);
 
     // ---- console sections ----
     sections.clear();
@@ -588,11 +590,14 @@ void MainView::resized()
     // DELAY
     dlyBtns->setBounds(432, 686, 92, 116);
     put(15, 534, 672, 90, 150);   put(16, 628, 672, 90, 150);  put(17, 726, 690, 80, 120);
-    // DE-ESSER (amount, freq, range, bandwidth)
-    put(21, 834, 668, 78, 112);   put(22, 912, 668, 78, 112);  put(23, 990, 668, 78, 112);  put(24, 1068, 668, 78, 112);
-    deMode->setBounds(836, 788, 130, 22);
-    listenBtn.setBounds(972, 788, 80, 22);
-    deBar = { 836.f, 828.f, 296.f, 12.f };
+    // DE-ESSER – 4 knobs fit at 78px each inside the 320px panel
+    put(21, 836,  668, 78, 108);
+    put(22, 914,  668, 78, 108);
+    put(23, 992,  668, 78, 108);
+    put(24, 1070, 668, 78, 108);
+    deMode->setBounds(836, 782, 110, 22);
+    listenBtn.setBounds(950, 782, 68, 22);
+    deBar = { 836.f, 812.f, 256.f, 12.f };
     // AIR + OUT
     put(18, 1160, 672, 100, 170);  put(19, 1264, 672, 100, 170);
     put(20, 1386, 672, 112, 170);
@@ -681,7 +686,16 @@ void MainView::setQ(int i, float q)
 
 void MainView::mouseDown(const juce::MouseEvent& e)
 {
+    // check if a DYN button was clicked
+    for (int i = 0; i < 5; ++i) {
+        if (dynOnBtns[i].getBounds().contains(e.position.toInt())) return; // handled by button
+    }
     dragNode = hitNode(e.position);
+    if (dragNode >= 0 && dragNode < 5 && e.mods.isAltDown()) {
+        showDynPanel = !showDynPanel || dynPanelNode != dragNode;
+        dynPanelNode = dragNode;
+        return;
+    }
     if (dragNode < 0) return;
     hoverNode = dragNode;
 
@@ -799,7 +813,19 @@ void MainView::timerCallback()
         c->sync();
         c->setAlpha(a0);
     }
+    for (auto* c : { rev1176Btns.get(), link670Btns.get(), ac670Btns.get() })
+    { c->sync(); c->setAlpha(a0); }
     listenBtn.setAlpha(a0);
+    learnBtn.setAlpha(a0);
+    if (proc.learnReady.load() && !learnResultReady) {
+        learnResultReady = true; applyBtn.setEnabled(true);
+    }
+    for (int i = 0; i < 5; ++i) {
+        dynOnBtns[i].setAlpha(page == PgEq ? a0 : 0.f);
+        const bool dynVis = page == PgEq && showDynPanel && dynPanelNode == i;
+        for (auto* k : {dynThrK[i].get(), dynRatK[i].get(), dynAtkK[i].get(), dynRelK[i].get()})
+            k->setAlpha(dynVis ? a0 : 0.f);
+    }
 
     for (auto& pk : pageKnobs) { pk.knob->tick(); pk.knob->setAlpha(a0); }
     for (auto* c : { pRatio.get(), pTc.get(), pRev.get(), pDly.get(), pDeMode.get() })
@@ -1233,6 +1259,23 @@ void MainView::paintEqPage(juce::Graphics& g)
         g.setColour(juce::Colours::white);
         g.setFont(mkFont(9.f, true));
         g.drawText(juce::String(kNodeNames[i]), juce::Rectangle<int>((int) np.x - 32, (int) np.y - 26, 64, 12), juce::Justification::centred);
+        // dynamic EQ GR glow + DYN button under the node
+        const float dgrI = proc.getDynGrDb(i);
+        if (dgrI > 0.1f) {
+            const float gr = juce::jlimit(0.f, 12.f, dgrI) / 12.f;
+            g.setColour(k.accC.withAlpha(0.22f + 0.5f * gr));
+            g.fillEllipse(np.x - 11.f, np.y - 11.f, 22.f, 22.f);
+        }
+        // position the DYN button just below the node handle
+        dynOnBtns[i].setBounds((int)np.x - 18, (int)np.y + 12, 36, 14);
+        if (showDynPanel && dynPanelNode == i) {
+            const int px = juce::jlimit((int)eqPlot.getX(), (int)eqPlot.getRight()-220, (int)np.x - 110);
+            const int py = (int)np.y + 30;
+            dynThrK[i]->setBounds(px,       py, 54, 76);
+            dynRatK[i]->setBounds(px + 56,  py, 54, 76);
+            dynAtkK[i]->setBounds(px + 112, py, 54, 76);
+            dynRelK[i]->setBounds(px + 168, py, 54, 76);
+        }
     }
     // low-pass handle
     {
