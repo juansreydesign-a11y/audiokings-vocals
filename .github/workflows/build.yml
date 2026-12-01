@@ -40,7 +40,7 @@ jobs:
           python3 installer/make_installer_assets.py
 
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=3.8.0" "installer\AudiokingsVocals.iss"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=3.9.0" "installer\AudiokingsVocals.iss"
           if (Test-Path dist) { Get-ChildItem dist } else { Write-Warning "dist folder not found after ISCC" }
 
       - name: Upload artifacts
@@ -126,12 +126,12 @@ jobs:
             echo "Warning: AU component not found - VST3 only pkg"
           fi
           chmod +x installer/mac/scripts/preinstall installer/mac/scripts/postinstall
-          pkgbuild --root pkgroot --identifier com.audiokings.vocals --version 3.8.0 \
+          pkgbuild --root pkgroot --identifier com.audiokings.vocals --version 3.9.0 \
                    --install-location / --scripts installer/mac/scripts AudiokingsVocals-unsigned.pkg
           if [ "$HAS_SIGNING" = "true" ] && [ -n "$APPLE_DEVELOPER_ID_INSTALLER" ]; then
-            productsign --sign "$APPLE_DEVELOPER_ID_INSTALLER" AudiokingsVocals-unsigned.pkg AudiokingsVocals-macOS-3.8.0.pkg
+            productsign --sign "$APPLE_DEVELOPER_ID_INSTALLER" AudiokingsVocals-unsigned.pkg AudiokingsVocals-macOS-3.9.0.pkg
           else
-            mv AudiokingsVocals-unsigned.pkg AudiokingsVocals-macOS-3.8.0.pkg
+            mv AudiokingsVocals-unsigned.pkg AudiokingsVocals-macOS-3.9.0.pkg
           fi
 
       - name: Notarize (optional)
