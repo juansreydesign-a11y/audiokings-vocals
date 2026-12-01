@@ -127,6 +127,45 @@ void MainView::buildPages()
     aMeq5On = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(proc.apvts, "meq5on", pMeq5On);
     addAndMakeVisible(pMeq5On);
     pageComps[PgPultec].push_back(&pMeq5On);
+
+    // 1176 Black/Blue + 670 Link/AC-DC choice rows on the COMP page
+    rev1176Btns = std::make_unique<ChoiceButtons>(proc.apvts, "rev1176", juce::StringArray{"BLACK","BLUE"}, false,
+        "1176 revision: Black = Rev A/D (harder, faster, more mids); Blue = Rev E (softer, airier, brighter)");
+    link670Btns = std::make_unique<ChoiceButtons>(proc.apvts, "link670", juce::StringArray{"INDEP","LINKED","LAT/VERT"}, false,
+        "670 stereo mode: Independent channels, Linked L/R, or Lateral/Vertical M/S");
+    ac670Btns   = std::make_unique<ChoiceButtons>(proc.apvts, "ac670",   juce::StringArray{"AC","DC"}, false,
+        "670 coupling: AC = sidechain high-pass (default) | DC = full range detection");
+    for (auto* c : { rev1176Btns.get(), link670Btns.get(), ac670Btns.get() })
+    { addAndMakeVisible(c); pageComps[PgComp].push_back(c); }
+
+    // learn + apply buttons
+    learnBtn.setClickingTogglesState(true);
+    learnBtn.setTooltip("Hold to record audio and analyse it. Release to generate a suggested chain.");
+    aLearn = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(proc.apvts, "autolearn", learnBtn);
+    applyBtn.setTooltip("Apply the auto-chain results to the current settings");
+    applyBtn.onClick = [this] { proc.applyLearnResults(); learnResultReady = false; applyBtn.setEnabled(false); };
+    applyBtn.setEnabled(false);
+    addAndMakeVisible(learnBtn);
+    addAndMakeVisible(applyBtn);
+
+    // dynamic EQ per node
+    static const char* nodeIds[5] = {"low","lowmid","himid","pres","air"};
+    static const char* nodeNm[5]  = {"LOW","LOW-MID","HIGH-MID","PRES","AIR"};
+    for (int i = 0; i < 5; ++i) {
+        dynOnBtns[i].setButtonText("DYN");
+        dynOnBtns[i].setClickingTogglesState(true);
+        dynOnBtns[i].setTooltip(juce::String("Enable dynamic EQ on the ") + nodeNm[i] + " node");
+        dynOnA[i] = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
+            proc.apvts, juce::String("dyn")+nodeIds[i]+"on", dynOnBtns[i]);
+        addAndMakeVisible(dynOnBtns[i]);
+        auto tip = [&](const char* p) { return juce::String("Dynamic EQ ") + nodeNm[i] + " " + p; };
+        dynThrK[i] = std::make_unique<Knob>(proc.apvts, juce::String("dyn")+nodeIds[i]+"thr", "THR",   tip("threshold"), Knob::Small);
+        dynRatK[i] = std::make_unique<Knob>(proc.apvts, juce::String("dyn")+nodeIds[i]+"rat", "RATIO", tip("ratio"),     Knob::Small);
+        dynAtkK[i] = std::make_unique<Knob>(proc.apvts, juce::String("dyn")+nodeIds[i]+"atk", "ATK",   tip("attack"),    Knob::Small);
+        dynRelK[i] = std::make_unique<Knob>(proc.apvts, juce::String("dyn")+nodeIds[i]+"rel", "REL",   tip("release"),   Knob::Small);
+        for (auto* k : {dynThrK[i].get(), dynRatK[i].get(), dynAtkK[i].get(), dynRelK[i].get()})
+            addAndMakeVisible(k);
+    }
     pDeMode = std::make_unique<ChoiceButtons>(proc.apvts, "deessmode", juce::StringArray { "SPLIT", "WIDE" }, true, "Split = only the sibilant band is reduced. Wide = whole signal");
     for (auto* c : { pRatio.get(), pTc.get() })              { addAndMakeVisible(c); pageComps[PgComp].push_back(c); }
     for (auto* c : { pRev.get(), pDly.get() })               { addAndMakeVisible(c); pageComps[PgSpace].push_back(c); }
@@ -185,8 +224,8 @@ void MainView::layoutPages()
         x += 80;
     }
 
-    pageGraph = { (int) eqPanel.getX() + 14, (int) eqPanel.getY() + 42, 520, 262 };
-    pageGrid  = { pageGraph.getRight() + 12, pageGraph.getY(), 360, 262 };
+    pageGraph = { (int) eqPanel.getX() + 14, (int) eqPanel.getY() + 44, 540, 272 };
+    pageGrid  = { pageGraph.getRight() + 12,  pageGraph.getY(),          374, 272 };
 
     for (auto& pk : pageKnobs)
     {
@@ -198,16 +237,21 @@ void MainView::layoutPages()
     // COMP page extras
     const int row1y = pageGrid.getY() + 108;
     pMeq5On.setBounds(pageGrid.getX() + 4 * 72, pageGrid.getY() - 2, 100, 22);
+    // 1176 Black/Blue and 670 stereo mode — clearly labelled rows
+    rev1176Btns->setBounds(pageGrid.getX(),      pageGrid.getY() + 208, 174, 22);
+    link670Btns->setBounds(pageGrid.getX(),      pageGrid.getY() + 232, 234, 22);
+    ac670Btns->setBounds(pageGrid.getX() + 240,  pageGrid.getY() + 232,  96, 22);
+    // 1176 ratio and 670 time constant
+    pRatio->setBounds(pageGrid.getX(),           pageGrid.getY() + 258, 340, 22);
+    pTc->setBounds(pageGrid.getX(),              pageGrid.getY() + 282, 340, 16);
     pAuto1176.setBounds(pageGrid.getX() + 3 * 90 + 2, row1y + 8, 86, 28);
     pAuto670.setBounds(pageGrid.getX() + 3 * 90 + 2, row1y + 44, 86, 28);
-    pRatio->setBounds(pageGrid.getX() + 64, pageGrid.getY() + 220, 296, 22);
-    pTc->setBounds(pageGrid.getX() + 64, pageGrid.getY() + 246, 296, 16);
     // DE-ESS page extras
     pDeMode->setBounds(pageGrid.getX() + 2 * 90 + 4, row1y + 14, 82, 60);
     pListen.setBounds(pageGrid.getX() + 3 * 90 + 2, row1y + 30, 86, 30);
     // SPACE page extras
-    pRev->setBounds(pageGraph.getX() + 64, pageGraph.getY() + 210, 456, 22);
-    pDly->setBounds(pageGraph.getX() + 64, pageGraph.getY() + 238, 456, 22);
+    pRev->setBounds(pageGraph.getX() + 60, pageGraph.getY() + 206, 480, 22);
+    pDly->setBounds(pageGraph.getX() + 60, pageGraph.getY() + 230, 480, 22);
 }
 
 //==============================================================================
@@ -360,8 +404,18 @@ void MainView::paintCompPage(juce::Graphics& g)
                juce::Rectangle<int>((int) gr.getX() + 4, (int) gr.getY() + 248, 520, 13), juce::Justification::centredLeft);
 
     g.setFont(mkFont(9.5f, true).withExtraKerningFactor(0.15f));
-    g.drawText("1176 RATIO", juce::Rectangle<int>(pageGrid.getX(), pageGrid.getY() + 220, 62, 22), juce::Justification::centredLeft);
-    g.drawText("670 TIME",   juce::Rectangle<int>(pageGrid.getX(), pageGrid.getY() + 244, 62, 18), juce::Justification::centredLeft);
+    g.setColour(k.dim);
+    g.setFont(mkFont(9.f, true)); g.setColour(k.dim);
+    g.drawText("1176 VERSION", juce::Rectangle<int>(pageGrid.getX() + 178, pageGrid.getY() + 208, 170, 22), juce::Justification::centredLeft);
+    g.drawText("670 STEREO",   juce::Rectangle<int>(pageGrid.getX() + 340, pageGrid.getY() + 232, 150, 22), juce::Justification::centredLeft);
+    g.drawText("1176 RATIO",   juce::Rectangle<int>(pageGrid.getX() + 344, pageGrid.getY() + 258, 150, 22), juce::Justification::centredLeft);
+    g.drawText("670 TIME",     juce::Rectangle<int>(pageGrid.getX() + 344, pageGrid.getY() + 282, 150, 18), juce::Justification::centredLeft);
+    g.setColour(k.accA);
+    g.setFont(mkFont(9.5f));
+    const int rv = juce::jlimit(0,1,(int)std::lround(getP("rev1176")));
+    g.drawText(rv==0 ? "Rev A/D: harder knee, faster, stronger mid push"
+                     : "Rev E: softer knee, 40% slower, brighter transformer sound",
+               juce::Rectangle<int>((int)pageGraph.getX()+4, (int)pageGraph.getY()+254, 520, 12), juce::Justification::centredLeft);
 }
 
 //==============================================================================

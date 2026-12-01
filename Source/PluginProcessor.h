@@ -63,6 +63,11 @@ public:
     // ---- meter data (written by the audio thread, read by the editor) ----
     std::atomic<float> meterInL { 0.f }, meterInR { 0.f };
     std::atomic<float> meterOutL { 0.f }, meterOutR { 0.f };
+float getDynGrDb(int i) const { return i >= 0 && i < kDynNodes ? dynGrDb[i] : 0.f; }
+    std::atomic<bool>  learnReady { false };
+    std::atomic<float> learnSugInput { 0.f }, learnSugComp { 0.f }, learnSugDeEss { 0.f };
+    std::atomic<float> learnSugAirHi { 0.f }, learnSugDecay { 0.f }, learnSugFx { 0.f };
+    void applyLearnResults();   // called from editor on message thread
     std::atomic<float> meterGR1176 { 0.f }, meterGR670 { 0.f }, meterGRTotal { 0.f }, meterGRDeEss { 0.f };   // dB, positive
     std::atomic<float> meterDeEssEnv { 0.f };      // linear level of the de-esser detection band
     std::atomic<float> correlationIn { 1.f };
@@ -86,7 +91,11 @@ private:
         std::atomic<float> *output, *hpf, *attack, *release, *deess, *deessf, *deessr, *deessq, *deessmode, *deesslisten, *deessglo, *deessguhi;
         std::atomic<float> *deessatk, *deessrel, *mk1176, *auto1176, *mk670, *auto670, *ptube, *ptrebbw, *airlf, *airhf;
         std::atomic<float> *fxsat, *fxpc, *fxch, *fxdist, *fxfl, *fxcham, *fxnocham, *revpre, *revwidth, *dlywidth, *dlyhp;
+        std::atomic<float> *airboost, *autolearn, *specres, *specresf;
+        std::atomic<float> *rev1176, *link670, *ac670, *revsc, *revschp, *dlysc, *dlyscht;
         std::atomic<float> *meq5on, *meqlm, *meqlmf, *mequm, *mequmf, *meqhm, *meqhmf;
+        // dynamic EQ node params (low, lowmid, himid, pres, air)
+        std::atomic<float> *dynOn[5], *dynThr[5], *dynRat[5], *dynAtk[5], *dynRel[5];
     } P {};
 
     void updateFilters(const ak::EqParams& e, const ak::PultecParams& p);
@@ -98,11 +107,26 @@ private:
     ak::Biquad pBassB[2], pBassA[2], pTrebB[2], pTrebA[2];
     ak::Biquad meqLm[2], meqUm[2], meqHm[2];        // MEQ-5
     ak::Biquad deessGlo[2], deessGuHi[2];            // de-esser guard filters
+    ak::Biquad revScHp[2], dlyScHp[2];               // sidechain high-pass
+    float lastRevScHp = -1.f;
+    float scEnvRev = 0.f;
+    // dynamic EQ: per-node envelope followers and momentary gain
+    static constexpr int kDynNodes = 5;
+    float dynEnv[kDynNodes][2] {};                   // per-channel envelope
+    float dynGrDb[kDynNodes] {};                     // current gain reduction (read by editor)
+    // spectral resonance: up to 8 auto-detected notch filters
+    static constexpr int kResNodes = 8;
+    ak::Biquad resNotch[kResNodes][2];
+    bool resActive[kResNodes] {};
+    float resFreq[kResNodes] {};
+    float resGainDb[kResNodes] {};
     ak::Biquad deessBp[2];                                      // de-esser detector / split band
     // Air exciter: the harmonics are generated from a band that does NOT overlap the output band,
     // so the added signal can never cancel the original voice
     ak::Biquad aLoSrc[2], aLoLp[4][2], aLoOut[2], aLoOut2[2], aLoPeak[2];     // low
-    ak::Biquad aHiSrc[2], aHiLp[4][2], aHiOut[2], aHiOut2[2], aHiShelf[2];    // high
+    ak::Biquad aHiSrc[2], aHiLp[4][2], aHiOut[2], aHiOut2[2];
+    ak::Biquad aHiShelf[2], aHiShelf2[2], aHiShelf3[2];   // Maag-style 3-shelf Air High bank
+    ak::Biquad maagHp[2];                                  // sub-sonic guard for the Maag bank
     float aLoEnv[2] { 0.f, 0.f }, aHiEnv[2] { 0.f, 0.f };
     ak::Biquad revHp[2], wetHs[2];                              // reverb input / wet tone
 
@@ -130,6 +154,11 @@ private:
 
     double sr = 44100.0;
     bool filtersValid = false;
+    // ---- auto-chain analyser ----
+    float alRmsAcc = 0.f, alPeakAcc = 0.f, alHfAcc = 0.f, alLfAcc = 0.f;
+    float alDynAcc = 0.f, alCrAcc = 0.f;
+    int alFrames = 0;
+    ak::Biquad alLpf[2], alHfDet[2];         // analysis filters
     std::array<float, 18> lastEq {};
     float lastDeF = -1.f, lastDeQ = -1.f, lastDeGlo = -1.f, lastDeGuHi = -1.f, lastAirLo = -1.f, lastAirHi = -1.f, lastAirLF = -1.f, lastAirHF = -1.f;
     std::array<float, 7> lastPultec {};

@@ -541,65 +541,122 @@ void MainView::resized()
     presetBox.setBounds(h.removeFromRight(260)); h.removeFromRight(6);
     prevBtn.setBounds(h.removeFromRight(32));
 
-    // ---- top zone ----
-    eqPanel = { 16.f, 72.f, 920.f, 322.f };
-    meterPanel = { 948.f, 72.f, 556.f, 322.f };
-    eqPlot = eqPanel.reduced(18.f, 0.f).withTrimmedTop(62.f).withTrimmedBottom(30.f);
-    lpBtn.setBounds((int) eqPanel.getRight() - 18 - 96, (int) eqPanel.getY() + 8, 96, 24);
+    // ================================================================
+    // HEADER  (y: 10..54)  —  Logo area | LEARN | APPLY | LP  |  ...presets/skin...
+    // ================================================================
+    juce::Rectangle<int> hr(0, 10, getWidth() - 16, 36);
+    skinBox.setBounds(hr.removeFromRight(110));  hr.removeFromRight(6);
+    copyBtn.setBounds(hr.removeFromRight(50));   hr.removeFromRight(4);
+    abBtn.setBounds(hr.removeFromRight(42));     hr.removeFromRight(4);
+    delBtn.setBounds(hr.removeFromRight(42));    hr.removeFromRight(4);
+    saveBtn.setBounds(hr.removeFromRight(52));   hr.removeFromRight(4);
+    nextBtn.setBounds(hr.removeFromRight(28));   hr.removeFromRight(4);
+    presetBox.setBounds(hr.removeFromRight(240)); hr.removeFromRight(4);
+    prevBtn.setBounds(hr.removeFromRight(28));
+    // Learn + Apply + LP sit after the crown logo (~270px)
+    learnBtn.setBounds(275, 12, 76, 30);
+    applyBtn.setBounds(355, 12, 110, 30);
+    lpBtn.setBounds(471, 12, 100, 30);
 
-    // ---- console sections ----
+    // ================================================================
+    // TOP ROW: EQ panel 940px | gap | Meters panel 620px
+    // ================================================================
+    eqPanel    = { 16.f,  58.f, 940.f, 332.f };
+    meterPanel = { 964.f, 58.f, 620.f, 332.f };
+    eqPlot = eqPanel.reduced(18.f, 0.f).withTrimmedTop(60.f).withTrimmedBottom(28.f);
+
+    // ================================================================
+    // ROW 1  y=400 h=234
+    //   INPUT 300 | COMP 430 | PULTEC 548 | FX 260
+    //   16+300+10+430+10+548+10+260+16 = 1600 exactly
+    // ================================================================
     sections.clear();
-    sections.push_back({ { 16.f,   402.f, 320.f, 230.f }, "INPUT" });
-    sections.push_back({ { 342.f,  402.f, 450.f, 230.f }, "COMPRESSION  -  1176 + FAIRCHILD 670" });
-    sections.push_back({ { 798.f,  402.f, 520.f, 230.f }, "PULTEC EQ" });
-    sections.push_back({ { 1324.f, 402.f, 180.f, 230.f }, "FX" });
-    sections.push_back({ { 16.f,   640.f, 400.f, 224.f }, "REVERB  -  PARALLEL" });
-    sections.push_back({ { 422.f,  640.f, 400.f, 224.f }, "DELAY  -  PARALLEL" });
-    sections.push_back({ { 828.f,  640.f, 320.f, 224.f }, "DE-ESSER  -  AFTER AIR" });
-    sections.push_back({ { 1154.f, 640.f, 220.f, 224.f }, "AIR  -  EXCITER" });
-    sections.push_back({ { 1380.f, 640.f, 124.f, 224.f }, "OUT" });
+    sections.push_back({ {  16.f, 400.f, 300.f, 234.f }, "INPUT" });
+    sections.push_back({ { 326.f, 400.f, 430.f, 234.f }, "COMPRESSION  -  1176 + FAIRCHILD 670" });
+    sections.push_back({ { 766.f, 400.f, 548.f, 234.f }, "PULTEC EQ" });
+    sections.push_back({ {1324.f, 400.f, 260.f, 234.f }, "FX" });
+
+    // ================================================================
+    // ROW 2  y=646 h=228
+    //   REVERB 390 | DELAY 390 | DE-ESSER 356 | AIR 220 | OUT 172
+    //   16+390+10+390+10+356+10+220+10+172+16 = 1600 exactly
+    // ================================================================
+    sections.push_back({ {  16.f, 646.f, 390.f, 228.f }, "REVERB  -  PARALLEL" });
+    sections.push_back({ { 416.f, 646.f, 390.f, 228.f }, "DELAY  -  PARALLEL" });
+    sections.push_back({ { 816.f, 646.f, 356.f, 228.f }, "DE-ESSER  -  AFTER AIR" });
+    sections.push_back({ {1182.f, 646.f, 220.f, 228.f }, "AIR  -  EXCITER" });
+    sections.push_back({ {1412.f, 646.f, 172.f, 228.f }, "OUT" });
 
     if (knobs.size() < 27)
         return;
 
-    auto put = [this](size_t i, int x, int y, int w, int hh) { knobs[i]->setBounds(x, y, w, hh); };
+    auto put = [this](size_t i, int x, int y, int w, int hh)
+        { knobs[i]->setBounds(x, y, w, hh); };
 
-    // INPUT
-    put(0, 24, 428, 150, 196);
-    ledRect = { 182.f, 440.f, 52.f, 178.f };
-    put(1, 246, 468, 80, 112);
-    // COMPRESSION: master, then 1176 + make-up and 670 + make-up, each with its auto-gain button
-    put(2, 348, 436, 108, 134);
-    put(3, 462, 448, 76, 108);   put(25, 540, 448, 76, 108);
-    put(4, 624, 448, 76, 108);   put(26, 702, 448, 76, 108);
-    autoBtn1176.setBounds(462, 560, 154, 18);
-    autoBtn670.setBounds(624, 560, 154, 18);
-    ratioBtns->setBounds(420, 584, 358, 20);
-    tcBtns->setBounds(420, 606, 358, 20);
-    // PULTEC
-    put(5, 804, 440, 100, 150);   put(6, 904, 458, 70, 112);   put(7, 976, 458, 70, 112);
-    put(8, 1066, 440, 100, 150);  put(9, 1166, 458, 70, 112);  put(10, 1238, 458, 70, 112);
-    // FX
-    put(11, 1344, 440, 140, 160);
-    fxBar = { 1344.f, 606.f, 140.f, 14.f };
-    // REVERB
-    revBtns->setBounds(26, 686, 92, 112);
-    put(12, 128, 672, 90, 150);   put(13, 222, 672, 90, 150);  put(14, 320, 690, 80, 120);
-    // DELAY
-    dlyBtns->setBounds(432, 686, 92, 116);
-    put(15, 534, 672, 90, 150);   put(16, 628, 672, 90, 150);  put(17, 726, 690, 80, 120);
-    // DE-ESSER (amount, freq, range, bandwidth)
-    put(21, 834, 668, 78, 112);   put(22, 912, 668, 78, 112);  put(23, 990, 668, 78, 112);  put(24, 1068, 668, 78, 112);
-    deMode->setBounds(836, 788, 130, 22);
-    listenBtn.setBounds(972, 788, 80, 22);
-    deBar = { 836.f, 828.f, 296.f, 12.f };
-    // AIR + OUT
-    put(18, 1160, 672, 100, 170);  put(19, 1264, 672, 100, 170);
-    put(20, 1386, 672, 112, 170);
+    // ---- INPUT (16..316) ----
+    put(0, 24, 420, 160, 200);          // Level/Sens big
+    ledRect = { 194.f, 432.f, 54.f, 182.f };
+    put(1, 254, 464, 56, 110);          // Noise small
 
-    // vectorscope source selector (IN = before the chain, OUT = after the whole chain)
-    scopeInBtn.setBounds(1230, 118, 44, 22);
-    scopeOutBtn.setBounds(1230, 144, 44, 22);
+    // ---- COMPRESSION (326..756) ----
+    // Compress(100) | 1176(78) | mk1176(78) | 670(78) | mk670(78)  → 412px + margins ok
+    put(2,  334, 426, 100, 150);
+    put(3,  440, 440,  78, 120);
+    put(25, 520, 440,  78, 120);
+    put(4,  600, 440,  78, 120);
+    put(26, 680, 440,  78, 120);
+    autoBtn1176.setBounds(440, 566, 156, 18);
+    autoBtn670.setBounds(600, 566, 156, 18);
+    ratioBtns->setBounds(380, 586, 364, 20);
+    tcBtns->setBounds(380, 608, 364, 20);
+
+    // ---- PULTEC (766..1314)  548px ----
+    // Bass: boost(80)+att(60)+freq(60)=200 | gap 20 | Treb: boost(80)+att(60)+freq(60)=200
+    // | gap 10 | tube(60)+bw(60)=120  → 200+20+200+10+120=550 fits with 2px to spare
+    put(5,  774, 424,  80, 148);        // BASS boost
+    put(6,  856, 442,  60, 110);        // BASS att
+    put(7,  918, 442,  60, 110);        // BASS freq
+    put(8, 1008, 424,  80, 148);        // TREBLE boost
+    put(9, 1090, 442,  60, 110);        // TREBLE att
+    put(10,1152, 442,  60, 110);        // TREBLE freq
+    pMeq5On.setBounds(1224, 426, 82, 22); // MEQ-5 toggle (tube+bw come from layoutPages)
+
+    // ---- FX (1324..1584)  260px ----
+    put(11,1340, 426, 162, 165);
+    fxBar = { 1340.f, 596.f, 232.f, 14.f };
+
+    // ---- REVERB (16..406)  390px ----
+    revBtns->setBounds(26, 696, 90, 112);
+    put(12, 126, 670,  90, 150);
+    put(13, 220, 670,  90, 150);
+    put(14, 316, 690,  80, 118);
+
+    // ---- DELAY (416..806)  390px ----
+    dlyBtns->setBounds(426, 696, 90, 112);
+    put(15, 526, 670,  90, 150);
+    put(16, 620, 670,  90, 150);
+    put(17, 716, 690,  80, 118);
+
+    // ---- DE-ESSER (816..1172)  356px ----
+    // 4×82=328, left margin 14, right margin 14 → 328+28=356 exactly
+    put(21, 830, 662,  82, 112);
+    put(22, 914, 662,  82, 112);
+    put(23, 998, 662,  82, 112);
+    put(24,1082, 662,  82, 112);
+    deMode->setBounds(830, 782, 118, 22);
+    listenBtn.setBounds(952, 782, 72, 22);
+    deBar = { 830.f, 812.f, 334.f, 12.f };
+
+    // ---- AIR (1182..1402)  220px ----
+    put(18,1188, 668, 100, 172);
+    put(19,1292, 668, 100, 172);
+
+    // ---- OUT (1412..1584)  172px ----
+    put(20,1428, 668, 128, 172);
+
+    // vectorscope IN/OUT selector inside meter panel
+    scopeInBtn.setBounds(1548, 100, 44, 22);
+    scopeOutBtn.setBounds(1548, 126, 44, 22);
 
     layoutPages();
 }
@@ -681,7 +738,16 @@ void MainView::setQ(int i, float q)
 
 void MainView::mouseDown(const juce::MouseEvent& e)
 {
+    // check if a DYN button was clicked
+    for (int i = 0; i < 5; ++i) {
+        if (dynOnBtns[i].getBounds().contains(e.position.toInt())) return; // handled by button
+    }
     dragNode = hitNode(e.position);
+    if (dragNode >= 0 && dragNode < 5 && e.mods.isAltDown()) {
+        showDynPanel = !showDynPanel || dynPanelNode != dragNode;
+        dynPanelNode = dragNode;
+        return;
+    }
     if (dragNode < 0) return;
     hoverNode = dragNode;
 
@@ -799,7 +865,19 @@ void MainView::timerCallback()
         c->sync();
         c->setAlpha(a0);
     }
+    for (auto* c : { rev1176Btns.get(), link670Btns.get(), ac670Btns.get() })
+    { c->sync(); c->setAlpha(a0); }
     listenBtn.setAlpha(a0);
+    learnBtn.setAlpha(a0);
+    if (proc.learnReady.load() && !learnResultReady) {
+        learnResultReady = true; applyBtn.setEnabled(true);
+    }
+    for (int i = 0; i < 5; ++i) {
+        dynOnBtns[i].setAlpha(page == PgEq ? a0 : 0.f);
+        const bool dynVis = page == PgEq && showDynPanel && dynPanelNode == i;
+        for (auto* k : {dynThrK[i].get(), dynRatK[i].get(), dynAtkK[i].get(), dynRelK[i].get()})
+            k->setAlpha(dynVis ? a0 : 0.f);
+    }
 
     for (auto& pk : pageKnobs) { pk.knob->tick(); pk.knob->setAlpha(a0); }
     for (auto* c : { pRatio.get(), pTc.get(), pRev.get(), pDly.get(), pDeMode.get() })
@@ -1233,6 +1311,23 @@ void MainView::paintEqPage(juce::Graphics& g)
         g.setColour(juce::Colours::white);
         g.setFont(mkFont(9.f, true));
         g.drawText(juce::String(kNodeNames[i]), juce::Rectangle<int>((int) np.x - 32, (int) np.y - 26, 64, 12), juce::Justification::centred);
+        // dynamic EQ GR glow + DYN button under the node
+        const float dgrI = proc.getDynGrDb(i);
+        if (dgrI > 0.1f) {
+            const float gr = juce::jlimit(0.f, 12.f, dgrI) / 12.f;
+            g.setColour(k.accC.withAlpha(0.22f + 0.5f * gr));
+            g.fillEllipse(np.x - 11.f, np.y - 11.f, 22.f, 22.f);
+        }
+        // position the DYN button just below the node handle
+        dynOnBtns[i].setBounds((int)np.x - 18, (int)np.y + 12, 36, 14);
+        if (showDynPanel && dynPanelNode == i) {
+            const int px = juce::jlimit((int)eqPlot.getX(), (int)eqPlot.getRight()-220, (int)np.x - 110);
+            const int py = (int)np.y + 30;
+            dynThrK[i]->setBounds(px,       py, 54, 76);
+            dynRatK[i]->setBounds(px + 56,  py, 54, 76);
+            dynAtkK[i]->setBounds(px + 112, py, 54, 76);
+            dynRelK[i]->setBounds(px + 168, py, 54, 76);
+        }
     }
     // low-pass handle
     {
