@@ -9,7 +9,7 @@ endif()
 # Static MSVC runtime: the plugin runs on any Windows PC without installing the VC++ redistributable
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-project(AudiokingsVocals VERSION 3.9.0 LANGUAGES C CXX)
+project(AudiokingsVocals VERSION 3.9.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,7 +36,7 @@ juce_add_plugin(AudiokingsVocals
     FORMATS ${AK_FORMATS}
     AU_MAIN_TYPE kAudioUnitType_Effect
     BUNDLE_ID "com.audiokings.vocals"
-    BUNDLE_VERSION "3.9.0"
+    BUNDLE_VERSION "3.9.1"
     HARDENED_RUNTIME_ENABLED TRUE
     AU_SANDBOX_SAFE TRUE
     PRODUCT_NAME "Audiokings Vocals"

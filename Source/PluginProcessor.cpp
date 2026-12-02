@@ -394,7 +394,6 @@ void AudiokingsVocalsProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
     const float ratioA = kRatio[ratioIdx];
     const bool allBtn = ratioIdx == 4;
     const float thrA = -4.f - 0.30f * eff1176;
-    const float kneeA = allBtn ? 0.5f : 3.f;
     const float mkA = (auto1176 && on1176 ? 0.30f * (-thrA) * (1.f - 1.f / ratioA) : 0.f) + mk1176Manual;
     // Black Rev A/D: attack 20-800us, more aggressive knee and saturation
     // Blue Rev E:    attack 50-1100us, softer knee, brighter transformer sound

@@ -31,7 +31,7 @@ inline Values defaultValues()
 struct Preset
 {
     const char* name;
-    std::vector<std::pair<const char*, float>> set;
+    std::vector<std::pair<const char*, double>> set;
 };
 
 struct PresetSection
@@ -206,7 +206,7 @@ inline Values resolve(const Preset& p)
     for (const auto& kv : p.set)
     {
         const int i = indexOfParam(kv.first);
-        if (i >= 0) v[(size_t) i] = kv.second;
+        if (i >= 0) v[(size_t) i] = (float) kv.second;
     }
     return v;
 }
