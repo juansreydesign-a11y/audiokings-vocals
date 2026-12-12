@@ -2,7 +2,7 @@
 ; Modern dark theme, credits, clean upgrade
 
 #ifndef AppVersion
-  #define AppVersion "3.9.1"
+  #define AppVersion "3.9.2"
 #endif
 #define AppName    "Audiokings Vocals"
 #define Publisher  "JRey | Paranoyz Music - ReVerse - Faraday Audio"
@@ -90,27 +90,64 @@ begin
   end;
 end;
 
+// NOTE ON COLOURS: Pascal/Delphi TColor values are $BBGGRR (blue-green-red), the
+// REVERSE byte order of a normal RGB hex code. Every colour below is written as a
+// named RGB value first, then converted; get this backwards and "cyan" renders as
+// yellow, which is exactly the bug this build fixes.
+//   gold    RGB F5B83D -> TColor $3DB8F5
+//   cyan    RGB 38E1FF -> TColor $FFE138
+//   violet  RGB C8BEFF -> TColor $FFBEC8
+//   dim     RGB 8B92B8 -> TColor $B8928B
+const
+  ColGold   = $3DB8F5;
+  ColCyan   = $FFE138;
+  ColViolet = $FFBEC8;
+  ColDim    = $B8928B;
+  ColPanel  = $140A08;   // RGB 080A14 (panel background, slightly lighter than the main backdrop)
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if WizardForm.InnerPage <> nil then
+    WizardForm.InnerPage.Color := ColPanel;
+  if WizardForm.InnerNotebook <> nil then
+    WizardForm.InnerNotebook.Color := ColPanel;
+  WizardForm.PageNameLabel.Font.Color := ColGold;
+  WizardForm.PageDescriptionLabel.Font.Color := ColViolet;
+end;
+
 procedure InitializeWizard;
 begin
   WizardForm.Color := $000000;
   WizardForm.MainPanel.Color := $000000;
+  WizardForm.PageNameLabel.Font.Color := ColGold;
+  WizardForm.PageDescriptionLabel.Font.Color := ColViolet;
   if WizardForm.InnerPage <> nil then
-    WizardForm.InnerPage.Color := $0A0414;
+    WizardForm.InnerPage.Color := ColPanel;
 
-  WizardForm.WelcomeLabel1.Font.Color  := $FF8C38;    // accent orange
+  WizardForm.WelcomeLabel1.Font.Color  := ColGold;
   WizardForm.WelcomeLabel1.Font.Size   := 18;
   WizardForm.WelcomeLabel1.Font.Style  := [fsBold];
 
-  WizardForm.WelcomeLabel2.Font.Color  := $C8BEFF;    // soft violet
+  WizardForm.WelcomeLabel2.Font.Color  := ColViolet;
   WizardForm.WelcomeLabel2.Font.Size   := 9;
 
-  WizardForm.FinishedLabel.Font.Color  := $38E1FF;    // cyan
+  WizardForm.FinishedLabel.Font.Color  := ColCyan;
   WizardForm.FinishedLabel.Font.Size   := 11;
   WizardForm.FinishedLabel.Font.Style  := [fsBold];
 
   WizardForm.NextButton.Font.Color     := $000000;
-  WizardForm.BackButton.Font.Color     := $C8BEFF;
-  WizardForm.CancelButton.Font.Color   := $C8BEFF;
+  WizardForm.BackButton.Font.Color     := ColViolet;
+  WizardForm.CancelButton.Font.Color   := ColViolet;
+
+  // Installing / Ready / Select-tasks pages: keep every label legible on the dark panel
+  WizardForm.StatusLabel.Font.Color    := ColViolet;
+  WizardForm.FilenameLabel.Font.Color  := ColDim;
+  WizardForm.SelectDirLabel.Font.Color := ColViolet;
+  WizardForm.SelectTasksLabel.Font.Color := ColViolet;
+  WizardForm.ReadyLabel.Font.Color     := ColViolet;
+  WizardForm.ReadyMemo.Font.Color      := ColViolet;
+  WizardForm.ReadyMemo.Color           := ColPanel;
+  WizardForm.DiskSpaceLabel.Font.Color := ColDim;
 end;
 
 function InitializeSetup(): Boolean;

@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include <BinaryData.h>
 
 namespace
 {
@@ -419,6 +420,7 @@ MainView::MainView(AudiokingsVocalsProcessor& p) : proc(p)
     buildPages();
 
     scopeImg = juce::Image(juce::Image::RGB, 150, 150, true);
+    logoDrawable.setImage(juce::ImageCache::getFromMemory(BinaryData::logo_png, BinaryData::logo_pngSize));
     applySkin(skinId);
 
     setSize(kBaseW, kBaseH);     // last: resized() needs every child to exist
@@ -530,133 +532,57 @@ void MainView::promptSavePreset()
 //==============================================================================
 void MainView::resized()
 {
-    // ---- header controls ----
-    juce::Rectangle<int> h(0, 16, getWidth() - 22, 32);
-    skinBox.setBounds(h.removeFromRight(120));  h.removeFromRight(6);
-    copyBtn.setBounds(h.removeFromRight(54));   h.removeFromRight(6);
-    abBtn.setBounds(h.removeFromRight(46));     h.removeFromRight(6);
-    delBtn.setBounds(h.removeFromRight(46));    h.removeFromRight(6);
-    saveBtn.setBounds(h.removeFromRight(56));   h.removeFromRight(6);
-    nextBtn.setBounds(h.removeFromRight(32));   h.removeFromRight(6);
-    presetBox.setBounds(h.removeFromRight(260)); h.removeFromRight(6);
-    prevBtn.setBounds(h.removeFromRight(32));
+    auto R = [](const akl::Box& b) { return juce::Rectangle<int>(b.x, b.y, b.w, b.h); };
 
-    // ================================================================
-    // HEADER  (y: 10..54)  —  Logo area | LEARN | APPLY | LP  |  ...presets/skin...
-    // ================================================================
-    juce::Rectangle<int> hr(0, 10, getWidth() - 16, 36);
-    skinBox.setBounds(hr.removeFromRight(110));  hr.removeFromRight(6);
-    copyBtn.setBounds(hr.removeFromRight(50));   hr.removeFromRight(4);
-    abBtn.setBounds(hr.removeFromRight(42));     hr.removeFromRight(4);
-    delBtn.setBounds(hr.removeFromRight(42));    hr.removeFromRight(4);
-    saveBtn.setBounds(hr.removeFromRight(52));   hr.removeFromRight(4);
-    nextBtn.setBounds(hr.removeFromRight(28));   hr.removeFromRight(4);
+    // ---- header: skin / A-B / presets flow from the right edge, learn + apply sit after the title ----
+    juce::Rectangle<int> hr(0, 14, getWidth() - 16, 32);
+    skinBox.setBounds(hr.removeFromRight(110));   hr.removeFromRight(6);
+    copyBtn.setBounds(hr.removeFromRight(50));    hr.removeFromRight(4);
+    abBtn.setBounds(hr.removeFromRight(42));      hr.removeFromRight(4);
+    delBtn.setBounds(hr.removeFromRight(42));     hr.removeFromRight(4);
+    saveBtn.setBounds(hr.removeFromRight(52));    hr.removeFromRight(4);
+    nextBtn.setBounds(hr.removeFromRight(28));    hr.removeFromRight(4);
     presetBox.setBounds(hr.removeFromRight(240)); hr.removeFromRight(4);
     prevBtn.setBounds(hr.removeFromRight(28));
-    // Learn + Apply + LP sit after the crown logo (~270px)
-    learnBtn.setBounds(275, 12, 76, 30);
-    applyBtn.setBounds(355, 12, 110, 30);
-    lpBtn.setBounds(471, 12, 100, 30);
+    learnBtn.setBounds(R(akl::learnBtn));
+    applyBtn.setBounds(R(akl::applyBtn));
 
-    // ================================================================
-    // TOP ROW: EQ panel 940px | gap | Meters panel 620px
-    // ================================================================
-    eqPanel    = { 16.f,  58.f, 940.f, 332.f };
-    meterPanel = { 964.f, 58.f, 620.f, 332.f };
+    // ---- panels ----
+    eqPanel    = R(akl::eqPanel).toFloat();
+    meterPanel = R(akl::meterPanel).toFloat();
     eqPlot = eqPanel.reduced(18.f, 0.f).withTrimmedTop(60.f).withTrimmedBottom(28.f);
 
-    // ================================================================
-    // ROW 1  y=400 h=234
-    //   INPUT 300 | COMP 430 | PULTEC 548 | FX 260
-    //   16+300+10+430+10+548+10+260+16 = 1600 exactly
-    // ================================================================
     sections.clear();
-    sections.push_back({ {  16.f, 400.f, 300.f, 234.f }, "INPUT" });
-    sections.push_back({ { 326.f, 400.f, 430.f, 234.f }, "COMPRESSION  -  1176 + FAIRCHILD 670" });
-    sections.push_back({ { 766.f, 400.f, 548.f, 234.f }, "PULTEC EQ" });
-    sections.push_back({ {1324.f, 400.f, 260.f, 234.f }, "FX" });
+    sections.push_back({ R(akl::secInput).toFloat(),  "INPUT" });
+    sections.push_back({ R(akl::secComp).toFloat(),   "COMPRESSION  -  1176 + FAIRCHILD 670" });
+    sections.push_back({ R(akl::secPultec).toFloat(), "PULTEC EQ" });
+    sections.push_back({ R(akl::secFx).toFloat(),     "FX" });
+    sections.push_back({ R(akl::secReverb).toFloat(), "REVERB  -  PARALLEL" });
+    sections.push_back({ R(akl::secDelay).toFloat(),  "DELAY  -  PARALLEL" });
+    sections.push_back({ R(akl::secDeEss).toFloat(),  "DE-ESSER  -  AFTER AIR" });
+    sections.push_back({ R(akl::secAir).toFloat(),    "AIR  -  EXCITER" });
+    sections.push_back({ R(akl::secOut).toFloat(),    "OUT" });
 
-    // ================================================================
-    // ROW 2  y=646 h=228
-    //   REVERB 390 | DELAY 390 | DE-ESSER 356 | AIR 220 | OUT 172
-    //   16+390+10+390+10+356+10+220+10+172+16 = 1600 exactly
-    // ================================================================
-    sections.push_back({ {  16.f, 646.f, 390.f, 228.f }, "REVERB  -  PARALLEL" });
-    sections.push_back({ { 416.f, 646.f, 390.f, 228.f }, "DELAY  -  PARALLEL" });
-    sections.push_back({ { 816.f, 646.f, 356.f, 228.f }, "DE-ESSER  -  AFTER AIR" });
-    sections.push_back({ {1182.f, 646.f, 220.f, 228.f }, "AIR  -  EXCITER" });
-    sections.push_back({ {1412.f, 646.f, 172.f, 228.f }, "OUT" });
-
-    if (knobs.size() < 27)
+    if (knobs.size() < (size_t) akl::kNumConsoleKnobs)
         return;
 
-    auto put = [this](size_t i, int x, int y, int w, int hh)
-        { knobs[i]->setBounds(x, y, w, hh); };
+    for (int i = 0; i < akl::kNumConsoleKnobs; ++i)
+        knobs[(size_t) i]->setBounds(R(akl::consoleKnob[i]));
 
-    // ---- INPUT (16..316) ----
-    put(0, 24, 420, 160, 200);          // Level/Sens big
-    ledRect = { 194.f, 432.f, 54.f, 182.f };
-    put(1, 254, 464, 56, 110);          // Noise small
+    ledRect = R(akl::ledMeter).toFloat();
+    autoBtn1176.setBounds(R(akl::autoBtn1176));
+    autoBtn670.setBounds(R(akl::autoBtn670));
+    ratioBtns->setBounds(R(akl::ratioBtns));
+    tcBtns->setBounds(R(akl::tcBtns));
+    fxBar = R(akl::fxBar).toFloat();
+    revBtns->setBounds(R(akl::revBtns));
+    dlyBtns->setBounds(R(akl::dlyBtns));
+    deMode->setBounds(R(akl::deModeBtns));
+    listenBtn.setBounds(R(akl::deListenBtn));
+    deBar = R(akl::deBar).toFloat();
 
-    // ---- COMPRESSION (326..756) ----
-    // Compress(100) | 1176(78) | mk1176(78) | 670(78) | mk670(78)  → 412px + margins ok
-    put(2,  334, 426, 100, 150);
-    put(3,  440, 440,  78, 120);
-    put(25, 520, 440,  78, 120);
-    put(4,  600, 440,  78, 120);
-    put(26, 680, 440,  78, 120);
-    autoBtn1176.setBounds(440, 566, 156, 18);
-    autoBtn670.setBounds(600, 566, 156, 18);
-    ratioBtns->setBounds(380, 586, 364, 20);
-    tcBtns->setBounds(380, 608, 364, 20);
-
-    // ---- PULTEC (766..1314)  548px ----
-    // Bass: boost(80)+att(60)+freq(60)=200 | gap 20 | Treb: boost(80)+att(60)+freq(60)=200
-    // | gap 10 | tube(60)+bw(60)=120  → 200+20+200+10+120=550 fits with 2px to spare
-    put(5,  774, 424,  80, 148);        // BASS boost
-    put(6,  856, 442,  60, 110);        // BASS att
-    put(7,  918, 442,  60, 110);        // BASS freq
-    put(8, 1008, 424,  80, 148);        // TREBLE boost
-    put(9, 1090, 442,  60, 110);        // TREBLE att
-    put(10,1152, 442,  60, 110);        // TREBLE freq
-    pMeq5On.setBounds(1224, 426, 82, 22); // MEQ-5 toggle (tube+bw come from layoutPages)
-
-    // ---- FX (1324..1584)  260px ----
-    put(11,1340, 426, 162, 165);
-    fxBar = { 1340.f, 596.f, 232.f, 14.f };
-
-    // ---- REVERB (16..406)  390px ----
-    revBtns->setBounds(26, 696, 90, 112);
-    put(12, 126, 670,  90, 150);
-    put(13, 220, 670,  90, 150);
-    put(14, 316, 690,  80, 118);
-
-    // ---- DELAY (416..806)  390px ----
-    dlyBtns->setBounds(426, 696, 90, 112);
-    put(15, 526, 670,  90, 150);
-    put(16, 620, 670,  90, 150);
-    put(17, 716, 690,  80, 118);
-
-    // ---- DE-ESSER (816..1172)  356px ----
-    // 4×82=328, left margin 14, right margin 14 → 328+28=356 exactly
-    put(21, 830, 662,  82, 112);
-    put(22, 914, 662,  82, 112);
-    put(23, 998, 662,  82, 112);
-    put(24,1082, 662,  82, 112);
-    deMode->setBounds(830, 782, 118, 22);
-    listenBtn.setBounds(952, 782, 72, 22);
-    deBar = { 830.f, 812.f, 334.f, 12.f };
-
-    // ---- AIR (1182..1402)  220px ----
-    put(18,1188, 668, 100, 172);
-    put(19,1292, 668, 100, 172);
-
-    // ---- OUT (1412..1584)  172px ----
-    put(20,1428, 668, 128, 172);
-
-    // vectorscope IN/OUT selector inside meter panel
-    scopeInBtn.setBounds(1548, 100, 44, 22);
-    scopeOutBtn.setBounds(1548, 126, 44, 22);
+    scopeInBtn.setBounds(R(akl::scopeInBtn));
+    scopeOutBtn.setBounds(R(akl::scopeOutBtn));
 
     layoutPages();
 }
@@ -873,10 +799,14 @@ void MainView::timerCallback()
         learnResultReady = true; applyBtn.setEnabled(true);
     }
     for (int i = 0; i < 5; ++i) {
-        dynOnBtns[i].setAlpha(page == PgEq ? a0 : 0.f);
+        dynOnBtns[i].setVisible(page == PgEq);
+        dynOnBtns[i].setAlpha(a0);
         const bool dynVis = page == PgEq && showDynPanel && dynPanelNode == i;
         for (auto* k : {dynThrK[i].get(), dynRatK[i].get(), dynAtkK[i].get(), dynRelK[i].get()})
-            k->setAlpha(dynVis ? a0 : 0.f);
+        {
+            k->setVisible(dynVis);
+            k->setAlpha(a0);
+        }
     }
 
     for (auto& pk : pageKnobs) { pk.knob->tick(); pk.knob->setAlpha(a0); }
@@ -1092,50 +1022,34 @@ void MainView::paintPanel(juce::Graphics& g, juce::Rectangle<float> r, const juc
 void MainView::paintHeader(juce::Graphics& g)
 {
     const auto& k = S();
-    {
-        const float x = 22.f, y = 14.f, w = 36.f, h = 30.f;
-        juce::Path crown;
-        crown.startNewSubPath(x, y + h);
-        crown.lineTo(x, y + h * 0.25f);
-        crown.lineTo(x + w * 0.25f, y + h * 0.58f);
-        crown.lineTo(x + w * 0.5f, y);
-        crown.lineTo(x + w * 0.75f, y + h * 0.58f);
-        crown.lineTo(x + w, y + h * 0.25f);
-        crown.lineTo(x + w, y + h);
-        crown.closeSubPath();
+    const juce::Rectangle<float> lg((float) akl::headLogo.x, (float) akl::headLogo.y, (float) akl::headLogo.w, (float) akl::headLogo.h);
 
-        if (k.style == 0)
-        {
-            g.setColour(k.gold.withAlpha(0.18f + 0.08f * std::sin(phase * 2.f)));
-            g.fillEllipse(x - 10.f, y - 8.f, w + 20.f, h + 16.f);
-        }
-        juce::ColourGradient cg(k.gold.brighter(0.3f), x, y, k.gold.darker(0.4f), x, y + h, false);
-        g.setGradientFill(cg);
-        g.fillPath(crown);
-        g.fillEllipse(x - 2.f, y + h * 0.25f - 3.f, 6.f, 6.f);
-        g.fillEllipse(x + w * 0.5f - 3.f, y - 3.f, 6.f, 6.f);
-        g.fillEllipse(x + w - 4.f, y + h * 0.25f - 3.f, 6.f, 6.f);
-    }
+    if (k.style == 0)   // soft pulsing glow behind the emblem on the digital skin
     {
-        const float tx = 70.f, tw = 190.f;
-        if (k.style == 0)
-        {
-            const float t = std::fmod(phase * 0.3f, 1.8f) - 0.4f;
-            juce::ColourGradient tg(k.gold, tx, 0.f, k.gold, tx + tw, 0.f, false);
-            tg.addColour(juce::jlimit(0.0, 1.0, (double) t - 0.12), k.gold);
-            tg.addColour(juce::jlimit(0.0, 1.0, (double) t), juce::Colours::white);
-            tg.addColour(juce::jlimit(0.0, 1.0, (double) t + 0.12), k.gold);
-            g.setGradientFill(tg);
-        }
-        else
-            g.setColour(k.gold);
-        g.setFont(mkFont(23.f, true).withExtraKerningFactor(0.12f));
-        g.drawText("AUDIOKINGS", juce::Rectangle<int>((int) tx, 8, (int) tw, 28), juce::Justification::centredLeft);
-
-        g.setColour(k.dim);
-        g.setFont(mkFont(10.5f, true).withExtraKerningFactor(0.3f));
-        g.drawText("VOCALS  -  CHANNEL STRIP", juce::Rectangle<int>((int) tx, 36, 260, 14), juce::Justification::centredLeft);
+        g.setColour(k.gold.withAlpha(0.10f + 0.06f * std::sin(phase * 2.f)));
+        g.fillEllipse(lg.expanded(6.f));
     }
+    logoDrawable.setOverlayColour(k.gold);
+    logoDrawable.drawWithin(g, lg, juce::RectanglePlacement::centred, 1.f);
+
+    const float tx = (float) akl::headLogo.r() + 10.f, tw = 190.f;
+    if (k.style == 0)
+    {
+        const float t = std::fmod(phase * 0.3f, 1.8f) - 0.4f;
+        juce::ColourGradient tg(k.gold, tx, 0.f, k.gold, tx + tw, 0.f, false);
+        tg.addColour(juce::jlimit(0.0, 1.0, (double) t - 0.12), k.gold);
+        tg.addColour(juce::jlimit(0.0, 1.0, (double) t), juce::Colours::white);
+        tg.addColour(juce::jlimit(0.0, 1.0, (double) t + 0.12), k.gold);
+        g.setGradientFill(tg);
+    }
+    else
+        g.setColour(k.gold);
+    g.setFont(mkFont(23.f, true).withExtraKerningFactor(0.12f));
+    g.drawText("AUDIOKINGS", juce::Rectangle<int>((int) tx, 8, (int) tw, 28), juce::Justification::centredLeft);
+
+    g.setColour(k.dim);
+    g.setFont(mkFont(10.5f, true).withExtraKerningFactor(0.3f));
+    g.drawText("VOCALS  -  CHANNEL STRIP", juce::Rectangle<int>((int) tx, 36, 240, 14), juce::Justification::centredLeft);
 }
 
 void MainView::paintEqPage(juce::Graphics& g)
@@ -1482,7 +1396,7 @@ void MainView::paintMeters(juce::Graphics& g)
     // ---- vectorscope + correlation ----
     {
         const float side = 150.f;
-        juce::Rectangle<float> scope(rightA.getCentreX() - side * 0.5f, rightA.getY() + 8.f, side, side);
+        juce::Rectangle<float> scope((float) akl::scopeRect.x, (float) akl::scopeRect.y, (float) akl::scopeRect.w, (float) akl::scopeRect.h);
 
         g.saveState();
         juce::Path clip;
@@ -1628,33 +1542,35 @@ void MainView::paintInputLeds(juce::Graphics& g)
 void MainView::paintConsole(juce::Graphics& g)
 {
     const auto& k = S();
+    auto R = [](const akl::Box& b) { return juce::Rectangle<int>(b.x, b.y, b.w, b.h); };
+
     for (const auto& sec : sections)
         paintPanel(g, sec.r, sec.label);
 
     paintInputLeds(g);
 
-    g.setColour(k.dim);
     g.setFont(mkFont(9.5f, true).withExtraKerningFactor(0.15f));
-    g.drawText("1176 RATIO", juce::Rectangle<int>(350, 584, 66, 20), juce::Justification::centredLeft);
-    g.drawText("670 TIME",   juce::Rectangle<int>(350, 606, 66, 20), juce::Justification::centredLeft);
+    g.setColour(k.dim);
+    g.drawText("1176 RATIO", R(akl::capRatio), juce::Justification::centredLeft);
+    g.drawText("670 TIME",   R(akl::capTc),    juce::Justification::centredLeft);
 
     // Pultec sub-groups
     g.setColour(k.gold.withAlpha(0.85f));
-    g.drawText("LOW  -  25 - 220 Hz",  juce::Rectangle<int>(808, 424, 220, 12), juce::Justification::centredLeft);
-    g.drawText("HIGH  -  4 - 20 kHz",  juce::Rectangle<int>(1070, 424, 220, 12), juce::Justification::centredLeft);
+    g.drawText("LOW  -  25 - 220 Hz", R(akl::capPultecLow), juce::Justification::centredLeft);
+    g.drawText("HIGH  -  4 - 20 kHz", R(akl::capPultecHi),  juce::Justification::centredLeft);
     g.setColour(juce::Colours::white.withAlpha(0.08f));
-    g.drawVerticalLine(1056, 430.f, 620.f);
+    g.drawVerticalLine(akl::pultecDividerX, (float) akl::secPultec.y + 30.f, (float) akl::secPultec.b() - 10.f);
 
     g.setColour(k.dim);
-    g.drawText("TYPE", juce::Rectangle<int>(26, 668, 92, 14), juce::Justification::centredLeft);
-    g.drawText("TIME", juce::Rectangle<int>(432, 668, 92, 14), juce::Justification::centredLeft);
+    g.drawText("TYPE", R(akl::capRevType), juce::Justification::centredLeft);
+    g.drawText("TIME", R(akl::capDlyTime), juce::Justification::centredLeft);
 
     // de-esser reduction bar
     {
         g.setColour(k.dim);
-        g.drawText("REDUCTION", juce::Rectangle<int>(836, 812, 100, 14), juce::Justification::centredLeft);
+        g.drawText("REDUCTION", R(akl::deBarCap), juce::Justification::centredLeft);
         g.setColour(grDeEssDb > 0.2f ? k.accC : k.dim);
-        g.drawText("-" + juce::String(grDeEssDb, 1) + " dB", juce::Rectangle<int>(1032, 812, 100, 14), juce::Justification::centredRight);
+        g.drawText("-" + juce::String(grDeEssDb, 1) + " dB", R(akl::deBarValue), juce::Justification::centredRight);
 
         g.setColour(k.meterBg);
         g.fillRoundedRectangle(deBar, 4.f);
@@ -1670,15 +1586,14 @@ void MainView::paintConsole(juce::Graphics& g)
             g.fillRect(deBar.getX() + deBar.getWidth() * (float) d / 18.f, deBar.getY(), 1.f, deBar.getHeight());
     }
 
-    // FX bar: pop <-> experimental
+    // FX bar: how much of the macro is applied
     {
         const float v = getP("fx") * 0.01f;
         g.setColour(k.meterBg);
         g.fillRoundedRectangle(fxBar, 5.f);
-        auto fill = fxBar.withWidth(fxBar.getWidth() * v);
         juce::ColourGradient fg(k.accA, fxBar.getX(), 0.f, k.accC, fxBar.getRight(), 0.f, false);
         g.setGradientFill(fg);
-        g.fillRoundedRectangle(fill, 5.f);
+        g.fillRoundedRectangle(fxBar.withWidth(fxBar.getWidth() * v), 5.f);
         g.setColour(juce::Colours::white.withAlpha(0.7f));
         g.fillRect(fxBar.getCentreX() - 0.5f, fxBar.getY() - 2.f, 1.f, fxBar.getHeight() + 4.f);
     }
@@ -1698,6 +1613,15 @@ void MainView::paint(juce::Graphics& g)
     paintConsole(g);
 
     if (fading) g.endTransparencyLayer();
+
+    if (intro < 0.97f)   // intro: big emblem fading out
+    {
+        const float a = std::pow(1.f - intro / 0.97f, 1.6f);
+        const float side = 340.f + 70.f * (1.f - a);
+        logoDrawable.setOverlayColour(S().gold);
+        logoDrawable.drawWithin(g, juce::Rectangle<float>(((float) getWidth() - side) * 0.5f, ((float) getHeight() - side) * 0.5f - 20.f, side, side),
+                                juce::RectanglePlacement::centred, a);
+    }
 }
 
 } // namespace akui

@@ -32,6 +32,20 @@ Compatibility is through the VST3 / AU standards (FL Studio 20.8+, Live 11+, Cub
 
 Factory presets live in `Source/Presets.h` (each one lists only what differs from the defaults in `Source/Params.h`).
 
+## What's new in 3.9.2
+
+- **Layout rebuilt from a single source of truth** (`Source/Layout.h`): every control's position is a plain
+  C++ constant, so a script (`tools/check_layout.py`) can verify automatically that nothing overlaps and
+  everything stays inside its panel, instead of eyeballing pixel coordinates.
+- **MEQ-5 now has its own page** in the expert panel (previously crammed into the Pultec page), so none of its
+  controls overlap the meters anymore. The big panel has 9 tabs: EQ, COMP, PULTEC, MEQ-5, DE-ESS, AIR, FX,
+  REVERB, DELAY.
+- **The Audio Kings crown** is embedded in the plug-in (header logo, splash animation) and used to generate the
+  Windows installer artwork, replacing the generic placeholder graphics.
+- **Installer colour bug fixed**: Inno Setup's Pascal `TColor` is `$BBGGRR` (reverse byte order from a normal
+  RGB hex code). The intended cyan was written in RGB order and rendered as bright yellow; all wizard colours
+  are now correct and documented in `installer/AudiokingsVocals.iss`.
+
 ## Build
 
 Every push to `main` builds on GitHub Actions (Actions tab -> latest run -> Artifacts):

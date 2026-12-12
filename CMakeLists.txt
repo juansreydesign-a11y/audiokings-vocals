@@ -9,7 +9,7 @@ endif()
 # Static MSVC runtime: the plugin runs on any Windows PC without installing the VC++ redistributable
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-project(AudiokingsVocals VERSION 3.9.1 LANGUAGES C CXX)
+project(AudiokingsVocals VERSION 3.9.2 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,7 +36,7 @@ juce_add_plugin(AudiokingsVocals
     FORMATS ${AK_FORMATS}
     AU_MAIN_TYPE kAudioUnitType_Effect
     BUNDLE_ID "com.audiokings.vocals"
-    BUNDLE_VERSION "3.9.1"
+    BUNDLE_VERSION "3.9.2"
     HARDENED_RUNTIME_ENABLED TRUE
     AU_SANDBOX_SAFE TRUE
     PRODUCT_NAME "Audiokings Vocals"
@@ -45,6 +45,10 @@ juce_add_plugin(AudiokingsVocals
     NEEDS_MIDI_OUTPUT FALSE
     VST3_CATEGORIES Fx Dynamics EQ
     COPY_PLUGIN_AFTER_BUILD FALSE)
+
+# Audio Kings emblem embedded in the plug-in
+juce_add_binary_data(AudiokingsAssets SOURCES Assets/logo.png)
+set_target_properties(AudiokingsAssets PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
 target_sources(AudiokingsVocals PRIVATE
     Source/PluginProcessor.cpp
@@ -55,7 +59,8 @@ target_sources(AudiokingsVocals PRIVATE
     Source/PluginEditor.h
     Source/Presets.h
     Source/Params.h
-    Source/Biquad.h)
+    Source/Biquad.h
+    Source/Layout.h)
 
 target_compile_definitions(AudiokingsVocals PUBLIC
     JUCE_WEB_BROWSER=0
@@ -66,5 +71,6 @@ target_link_libraries(AudiokingsVocals
     PRIVATE
         juce::juce_audio_utils
         juce::juce_dsp
+        AudiokingsAssets
     PUBLIC
         juce::juce_recommended_config_flags)

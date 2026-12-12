@@ -33,15 +33,18 @@ double toDb(double mag) { return 20.0 * std::log10(std::max(mag, 1.0e-6)); }
 //==============================================================================
 void MainView::buildPages()
 {
-    const char* names[kNumPages] = { "EQ", "COMP", "PULTEC", "DE-ESS", "AIR", "FX", "SPACE" };
+    static_assert(kNumPages == akl::kNumPages, "tab count must match Layout.h");
+    const char* names[kNumPages] = { "EQ", "COMP", "PULTEC", "MEQ-5", "DE-ESS", "AIR", "FX", "REVERB", "DELAY" };
     const char* tips[kNumPages] = {
         "Graphic EQ with the effect of the Air exciter and the de-esser",
-        "Compressors: transfer curves, gain reduction, attack / release, make-up",
-        "Pultec EQ: detailed curve, tube warmth and treble bandwidth",
-        "De-esser: sibilance band, threshold and reduction",
-        "Air exciter: source band, generated harmonics and frequencies",
+        "Compressors: 1176 Black/Blue, Fairchild 670, transfer curves, gain reduction, make-up",
+        "Pultec EQP-1A: detailed curve, tube warmth and treble bandwidth",
+        "Pultec MEQ-5 mid-range equalizer",
+        "De-esser: sibilance band, guard filters, threshold and reduction",
+        "Air exciter: source band, generated harmonics, frequencies and boost",
         "FX macro: the six effects and their individual trims",
-        "Reverb and delay: room / particle sphere and detailed parameters" };
+        "Reverb: room / particle sphere, tone, decay, pre-delay, width and sidechain",
+        "Delay: echoes, tone, ping-pong width, high-pass and sidechain" };
     for (int i = 0; i < kNumPages; ++i)
     {
         tabBtns[i].setButtonText(names[i]);
@@ -69,12 +72,7 @@ void MainView::buildPages()
     addK(PgComp, "mk1176",   "1176 MAKEUP", "Make-up gain after the 1176 (added to the automatic compensation)", 1, 1);
     addK(PgComp, "mk670",    "670 MAKEUP",  "Make-up gain after the 670 (added to the automatic compensation)", 2, 1);
     // PULTEC
-    addK(PgPultec, "meqlm",   "LM BOOST", "Low-mid peak boost (200-1000 Hz)", 4, 0);
-    addK(PgPultec, "meqlmf",  "LM FREQ",  "Low-mid peak frequency", 5, 0);
-    addK(PgPultec, "mequm",   "MID DIP",  "Mid-range attenuation (200-1500 Hz)", 4, 1);
-    addK(PgPultec, "mequmf",  "UM FREQ",  "Upper-mid dip frequency", 5, 1);
-    addK(PgPultec, "meqhm",   "HM BOOST", "High-mid peak boost (1500-5000 Hz)", 6, 0);
-    addK(PgPultec, "meqhmf",  "HM FREQ",  "High-mid peak frequency", 6, 1);
+    // PULTEC EQP-1A
     addK(PgPultec, "pbass",    "BASS",      "Low boost", 0, 0);
     addK(PgPultec, "pbassatt", "ATTEN",     "Low attenuation", 1, 0);
     addK(PgPultec, "pbassf",   "FREQ",      "Bass frequency, 25 - 220 Hz", 2, 0);
@@ -83,20 +81,28 @@ void MainView::buildPages()
     addK(PgPultec, "ptrebatt", "ATTEN",     "High attenuation", 1, 1);
     addK(PgPultec, "ptrebf",   "FREQ",      "Treble frequency, 4 - 20 kHz", 2, 1);
     addK(PgPultec, "ptrebbw",  "BANDWIDTH", "Width of the treble boost", 3, 1);
+    // PULTEC MEQ-5
+    addK(PgMeq5, "meqlm",  "LM BOOST", "Low-mid peak boost (200-1000 Hz)", 0, 0);
+    addK(PgMeq5, "meqlmf", "LM FREQ",  "Low-mid peak frequency", 1, 0);
+    addK(PgMeq5, "mequm",  "MID DIP",  "Mid-range attenuation (200-1500 Hz)", 2, 0);
+    addK(PgMeq5, "mequmf", "UM FREQ",  "Upper-mid dip frequency", 3, 0);
+    addK(PgMeq5, "meqhm",  "HM BOOST", "High-mid peak boost (1500-5000 Hz)", 0, 1);
+    addK(PgMeq5, "meqhmf", "HM FREQ",  "High-mid peak frequency", 1, 1);
     // DE-ESSER
-    addK(PgDeEss, "deessglo",  "GUARD LO", "High-pass before de-esser: protects bass from being detected", 4, 0);
-    addK(PgDeEss, "deessguhi", "GUARD HI", "Low-pass before de-esser: protects highs above the sibilance zone", 5, 0);
-    addK(PgDeEss, "deess",    "AMOUNT",    "Sensitivity of the de-esser", 0, 0);
-    addK(PgDeEss, "deessf",   "FREQ",      "Centre frequency of the sibilance", 1, 0);
-    addK(PgDeEss, "deessr",   "RANGE",     "Maximum reduction", 2, 0);
-    addK(PgDeEss, "deessq",   "BANDWIDTH", "Width of the sibilance band (lower = wider)", 3, 0);
-    addK(PgDeEss, "deessatk", "ATTACK",    "How fast the de-esser reacts", 0, 1);
-    addK(PgDeEss, "deessrel", "RELEASE",   "How fast the de-esser lets go", 1, 1);
+    addK(PgDeEss, "deess",     "AMOUNT",    "Sensitivity of the de-esser", 0, 0);
+    addK(PgDeEss, "deessf",    "FREQ",      "Centre frequency of the sibilance", 1, 0);
+    addK(PgDeEss, "deessr",    "RANGE",     "Maximum reduction", 2, 0);
+    addK(PgDeEss, "deessq",    "BANDWIDTH", "Width of the sibilance band (higher = narrower)", 3, 0);
+    addK(PgDeEss, "deessatk",  "ATTACK",    "How fast the de-esser reacts", 0, 1);
+    addK(PgDeEss, "deessrel",  "RELEASE",   "How fast the de-esser lets go", 1, 1);
+    addK(PgDeEss, "deessglo",  "GUARD LO",  "High-pass before the de-esser: bass is never detected", 2, 1);
+    addK(PgDeEss, "deessguhi", "GUARD HI",  "Low-pass before the de-esser: highs above the zone are untouched", 3, 1);
     // AIR
-    addK(PgAir, "airlow",  "AIR LOW",   "Harmonics + presence boost on the upper mids", 0, 0);
-    addK(PgAir, "airhigh", "AIR HIGH",  "Harmonics + shelf boost on the highs", 1, 0);
-    addK(PgAir, "airlf",   "LOW FREQ",  "Centre of the Air Low band", 2, 0);
-    addK(PgAir, "airhf",   "HIGH FREQ", "Corner of the Air High band", 3, 0);
+    addK(PgAir, "airlow",   "AIR LOW",   "Harmonics + presence boost on the upper mids", 0, 0);
+    addK(PgAir, "airhigh",  "AIR HIGH",  "Maag-style shelf bank + harmonics on the highs", 1, 0);
+    addK(PgAir, "airlf",    "LOW FREQ",  "Centre of the Air Low band", 2, 0);
+    addK(PgAir, "airhf",    "HIGH FREQ", "Corner of the Air High band", 3, 0);
+    addK(PgAir, "airboost", "BOOST",     "Extra harmonic energy added by Air High", 0, 1);
     // FX
     addK(PgFx, "fx",     "FX",         "Macro: how much of every effect is applied", 0, 0);
     addK(PgFx, "fxsat",  "SATURATION", "Trim of the warm saturation", 1, 0);
@@ -105,17 +111,22 @@ void MainView::buildPages()
     addK(PgFx, "fxdist", "DISTORTION", "Trim of the distortion (second half of the FX knob)", 0, 1);
     addK(PgFx, "fxfl",   "FLANGER",    "Trim of the flanger (second half of the FX knob)", 1, 1);
     addK(PgFx, "fxcham", "CHAMBER",    "Trim of the chamber reverb (second half of the FX knob)", 2, 1);
-    // SPACE
-    addK(PgSpace, "revtone",   "TONE",    "Reverb tone: dark <-> bright", 0, 0);
-    addK(PgSpace, "decay",     "DECAY",   "Reverb decay", 1, 0);
-    addK(PgSpace, "revmix",    "MIX",     "Reverb level (parallel)", 2, 0);
-    addK(PgSpace, "revpre",    "PRE-DLY", "Extra reverb pre-delay (ms)", 3, 0);
-    addK(PgSpace, "revwidth",  "WIDTH",   "Stereo width of the reverb", 4, 0);
-    addK(PgSpace, "delay",     "DELAY",   "Amount of echo (repeats)", 0, 1);
-    addK(PgSpace, "delaytone", "TONE",    "Dark echoes that bloom into the reverb <-> bright and crisp", 1, 1);
-    addK(PgSpace, "delaymix",  "MIX",     "Delay level (parallel)", 2, 1);
-    addK(PgSpace, "dlywidth",  "WIDTH",   "Ping-pong amount: 0 = dual mono, 100 = full ping-pong", 3, 1);
-    addK(PgSpace, "dlyhp",     "HP",      "High-pass on the repeats", 4, 1);
+    // REVERB
+    addK(PgReverb, "revtone",  "TONE",     "Reverb tone: dark <-> bright", 0, 0);
+    addK(PgReverb, "decay",    "DECAY",    "Reverb decay", 1, 0);
+    addK(PgReverb, "revmix",   "MIX",      "Reverb level (parallel)", 2, 0);
+    addK(PgReverb, "revpre",   "PRE-DLY",  "Extra reverb pre-delay (ms)", 3, 0);
+    addK(PgReverb, "revwidth", "WIDTH",    "Stereo width of the reverb", 0, 1);
+    addK(PgReverb, "revsc",    "SIDECHAIN","Ducks the reverb while the voice is present", 1, 1);
+    addK(PgReverb, "revschp",  "SC HP",    "High-pass of the sidechain detector", 2, 1);
+    // DELAY
+    addK(PgDelay, "delay",     "DELAY",     "Amount of echo (repeats)", 0, 0);
+    addK(PgDelay, "delaytone", "TONE",      "Dark echoes that bloom into the reverb <-> bright and crisp", 1, 0);
+    addK(PgDelay, "delaymix",  "MIX",       "Delay level (parallel)", 2, 0);
+    addK(PgDelay, "dlywidth",  "WIDTH",     "Ping-pong amount: 0 = dual mono, 100 = full ping-pong", 3, 0);
+    addK(PgDelay, "dlyhp",     "HP",        "High-pass on the repeats", 0, 1);
+    addK(PgDelay, "dlysc",     "SIDECHAIN", "Ducks the echoes while the voice is above the threshold", 1, 1);
+    addK(PgDelay, "dlyscht",   "SC THRESH", "Level above which the voice ducks the echoes", 2, 1);
 
     // choice buttons and toggles
     pRatio  = std::make_unique<ChoiceButtons>(proc.apvts, "ratio1176", juce::StringArray { "4", "8", "12", "20", "ALL" }, false, "1176 ratio");
@@ -126,7 +137,7 @@ void MainView::buildPages()
     pMeq5On.setTooltip("Enable the Pultec MEQ-5 Mid-Range Equalizer");
     aMeq5On = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(proc.apvts, "meq5on", pMeq5On);
     addAndMakeVisible(pMeq5On);
-    pageComps[PgPultec].push_back(&pMeq5On);
+    pageComps[PgMeq5].push_back(&pMeq5On);
 
     // 1176 Black/Blue + 670 Link/AC-DC choice rows on the COMP page
     rev1176Btns = std::make_unique<ChoiceButtons>(proc.apvts, "rev1176", juce::StringArray{"BLACK","BLUE"}, false,
@@ -166,9 +177,10 @@ void MainView::buildPages()
         for (auto* k : {dynThrK[i].get(), dynRatK[i].get(), dynAtkK[i].get(), dynRelK[i].get()})
             addAndMakeVisible(k);
     }
-    pDeMode = std::make_unique<ChoiceButtons>(proc.apvts, "deessmode", juce::StringArray { "SPLIT", "WIDE" }, true, "Split = only the sibilant band is reduced. Wide = whole signal");
+    pDeMode = std::make_unique<ChoiceButtons>(proc.apvts, "deessmode", juce::StringArray { "SPLIT", "WIDE" }, false, "Split = only the sibilant band is reduced. Wide = whole signal");
     for (auto* c : { pRatio.get(), pTc.get() })              { addAndMakeVisible(c); pageComps[PgComp].push_back(c); }
-    for (auto* c : { pRev.get(), pDly.get() })               { addAndMakeVisible(c); pageComps[PgSpace].push_back(c); }
+    addAndMakeVisible(*pRev); pageComps[PgReverb].push_back(pRev.get());
+    addAndMakeVisible(*pDly); pageComps[PgDelay].push_back(pDly.get());
     addAndMakeVisible(*pDeMode);  pageComps[PgDeEss].push_back(pDeMode.get());
 
     for (auto* b : { &pAuto1176, &pAuto670, &pListen, &autoBtn1176, &autoBtn670 })
@@ -217,41 +229,33 @@ void MainView::setPage(int p)
 
 void MainView::layoutPages()
 {
-    int x = (int) eqPanel.getX() + 14;
-    for (int i = 0; i < kNumPages; ++i)
-    {
-        tabBtns[i].setBounds(x, (int) eqPanel.getY() + 8, 76, 24);
-        x += 80;
-    }
+    auto R = [](const akl::Box& b) { return juce::Rectangle<int>(b.x, b.y, b.w, b.h); };
 
-    pageGraph = { (int) eqPanel.getX() + 14, (int) eqPanel.getY() + 44, 540, 272 };
-    pageGrid  = { pageGraph.getRight() + 12,  pageGraph.getY(),          374, 272 };
+    for (int i = 0; i < kNumPages; ++i)
+        tabBtns[i].setBounds(R(akl::tab(i)));
+    lpBtn.setBounds(R(akl::lpBtn));
+
+    pageGraph = R(akl::pageGraph);
+    pageGrid  = R(akl::pageGrid);
 
     for (auto& pk : pageKnobs)
-    {
-        const bool space = pk.page == PgSpace;
-        const int cw = space ? 72 : 90, chh = space ? 116 : 104;
-        pk.knob->setBounds(pageGrid.getX() + pk.col * cw, pageGrid.getY() + pk.row * (chh + 4), cw, chh);
-    }
+        pk.knob->setBounds(R(akl::gridCell(pk.col, pk.row)));
 
-    // COMP page extras
-    const int row1y = pageGrid.getY() + 108;
-    pMeq5On.setBounds(pageGrid.getX() + 4 * 72, pageGrid.getY() - 2, 100, 22);
-    // 1176 Black/Blue and 670 stereo mode — clearly labelled rows
-    rev1176Btns->setBounds(pageGrid.getX(),      pageGrid.getY() + 208, 174, 22);
-    link670Btns->setBounds(pageGrid.getX(),      pageGrid.getY() + 232, 234, 22);
-    ac670Btns->setBounds(pageGrid.getX() + 240,  pageGrid.getY() + 232,  96, 22);
-    // 1176 ratio and 670 time constant
-    pRatio->setBounds(pageGrid.getX(),           pageGrid.getY() + 258, 340, 22);
-    pTc->setBounds(pageGrid.getX(),              pageGrid.getY() + 282, 340, 16);
-    pAuto1176.setBounds(pageGrid.getX() + 3 * 90 + 2, row1y + 8, 86, 28);
-    pAuto670.setBounds(pageGrid.getX() + 3 * 90 + 2, row1y + 44, 86, 28);
-    // DE-ESS page extras
-    pDeMode->setBounds(pageGrid.getX() + 2 * 90 + 4, row1y + 14, 82, 60);
-    pListen.setBounds(pageGrid.getX() + 3 * 90 + 2, row1y + 30, 86, 30);
-    // SPACE page extras
-    pRev->setBounds(pageGraph.getX() + 60, pageGraph.getY() + 206, 480, 22);
-    pDly->setBounds(pageGraph.getX() + 60, pageGraph.getY() + 230, 480, 22);
+    // COMP page
+    pAuto1176.setBounds(R(akl::compAuto1));
+    pAuto670.setBounds(R(akl::compAuto2));
+    rev1176Btns->setBounds(R(akl::compRev));
+    link670Btns->setBounds(R(akl::compLink));
+    ac670Btns->setBounds(R(akl::compAc));
+    pRatio->setBounds(R(akl::compRatio));
+    pTc->setBounds(R(akl::compTc));
+    // MEQ-5 and DE-ESS pages
+    pMeq5On.setBounds(R(akl::meqOnBtn));
+    pDeMode->setBounds(R(akl::deMode2));
+    pListen.setBounds(R(akl::deListen2));
+    // REVERB and DELAY pages
+    pRev->setBounds(R(akl::spaceBtns));
+    pDly->setBounds(R(akl::spaceBtns));
 }
 
 //==============================================================================
@@ -265,10 +269,12 @@ void MainView::paintEq(juce::Graphics& g)
         case PgEq:     paintEqPage(g);     break;
         case PgComp:   paintCompPage(g);   break;
         case PgPultec: paintPultecPage(g); break;
+        case PgMeq5:   paintMeq5Page(g);   break;
         case PgDeEss:  paintDeEssPage(g);  break;
         case PgAir:    paintAirPage(g);    break;
         case PgFx:     paintFxPage(g);     break;
-        case PgSpace:  paintSpacePage(g);  break;
+        case PgReverb:
+        case PgDelay:  paintSpacePage(g);  break;
         default: break;
     }
 }
@@ -297,7 +303,7 @@ void MainView::paintCompPage(juce::Graphics& g)
     auto ftot = [&](float x) { return f670(f1176(x)); };
 
     // ---- transfer curves ----
-    juce::Rectangle<float> tp(gr.getX() + 36.f, gr.getY() + 8.f, 226.f, 190.f);
+    const juce::Rectangle<float> tp((float) akl::compTransfer.x, (float) akl::compTransfer.y, (float) akl::compTransfer.w, (float) akl::compTransfer.h);
     g.setColour(k.meterBg);
     g.fillRoundedRectangle(tp.expanded(4.f), 6.f);
     auto X = [&](float db) { return tp.getX() + (juce::jlimit(-48.f, 0.f, db) + 48.f) / 48.f * tp.getWidth(); };
@@ -384,38 +390,18 @@ void MainView::paintCompPage(juce::Graphics& g)
         g.setColour(cur > 0.2f ? c : k.dim);
         g.drawText((cur > 0.2f ? "-" : "") + juce::String(cur, 1) + " dB", juce::Rectangle<int>((int) r.getRight() - 120, (int) r.getBottom() - 30, 112, 24), juce::Justification::centredRight);
     };
-    strip({ gr.getX() + 284.f, gr.getY() + 8.f, 236.f, 88.f }, gr1176Hist, k.accC, "1176  GAIN REDUCTION", gr1176Db);
-    strip({ gr.getX() + 284.f, gr.getY() + 104.f, 236.f, 94.f }, gr670Hist, k.accA, "FAIRCHILD 670  GAIN REDUCTION", gr670Db);
+    strip({ (float) akl::compStrip1.x, (float) akl::compStrip1.y, (float) akl::compStrip1.w, (float) akl::compStrip1.h }, gr1176Hist, k.accC, "1176  GAIN REDUCTION", gr1176Db);
+    strip({ (float) akl::compStrip2.x, (float) akl::compStrip2.y, (float) akl::compStrip2.w, (float) akl::compStrip2.h }, gr670Hist, k.accA, "FAIRCHILD 670  GAIN REDUCTION", gr670Db);
 
-    // ---- numeric summary ----
-    const float auto1 = on1176 && a1 ? 0.30f * (-thrA) * (1.f - 1.f / ratio) : 0.f;
-    const float auto2 = on670 && a2 ? 0.85f * ak::vmReduction(-14.f - thrB + 6.f) : 0.f;
-    g.setFont(mkFont(10.5f));
-    g.setColour(k.text);
-    g.drawText("1176   threshold " + juce::String(thrA, 1) + " dB   ratio " + (ri == 4 ? juce::String("ALL") : juce::String((int) ratio) + ":1")
-               + "   make-up " + (a1 ? "AUTO " : "MANUAL ") + juce::String(auto1 + getP("mk1176"), 1) + " dB",
-               juce::Rectangle<int>((int) gr.getX() + 4, (int) gr.getY() + 212, 520, 14), juce::Justification::centredLeft);
-    g.drawText("670    threshold " + juce::String(thrB, 1) + " dB   time constant " + juce::String(tc + 1)
-               + "   make-up " + (a2 ? "AUTO " : "MANUAL ") + juce::String(auto2 + getP("mk670"), 1) + " dB",
-               juce::Rectangle<int>((int) gr.getX() + 4, (int) gr.getY() + 230, 520, 14), juce::Justification::centredLeft);
-    g.setColour(k.dim);
-    g.setFont(mkFont(9.5f));
-    g.drawText("Analog colour: FET harmonics grow with the reduction (1176)  -  transformer and core saturation (670)",
-               juce::Rectangle<int>((int) gr.getX() + 4, (int) gr.getY() + 248, 520, 13), juce::Justification::centredLeft);
-
+    // ---- captions of the button rows (positions come from Layout.h) ----
+    auto R = [](const akl::Box& b) { return juce::Rectangle<int>(b.x, b.y, b.w, b.h); };
     g.setFont(mkFont(9.5f, true).withExtraKerningFactor(0.15f));
     g.setColour(k.dim);
-    g.setFont(mkFont(9.f, true)); g.setColour(k.dim);
-    g.drawText("1176 VERSION", juce::Rectangle<int>(pageGrid.getX() + 178, pageGrid.getY() + 208, 170, 22), juce::Justification::centredLeft);
-    g.drawText("670 STEREO",   juce::Rectangle<int>(pageGrid.getX() + 340, pageGrid.getY() + 232, 150, 22), juce::Justification::centredLeft);
-    g.drawText("1176 RATIO",   juce::Rectangle<int>(pageGrid.getX() + 344, pageGrid.getY() + 258, 150, 22), juce::Justification::centredLeft);
-    g.drawText("670 TIME",     juce::Rectangle<int>(pageGrid.getX() + 344, pageGrid.getY() + 282, 150, 18), juce::Justification::centredLeft);
-    g.setColour(k.accA);
-    g.setFont(mkFont(9.5f));
-    const int rv = juce::jlimit(0,1,(int)std::lround(getP("rev1176")));
-    g.drawText(rv==0 ? "Rev A/D: harder knee, faster, stronger mid push"
-                     : "Rev E: softer knee, 40% slower, brighter transformer sound",
-               juce::Rectangle<int>((int)pageGraph.getX()+4, (int)pageGraph.getY()+254, 520, 12), juce::Justification::centredLeft);
+    g.drawText("1176 TYPE",   R(akl::compCap1), juce::Justification::centredLeft);
+    g.drawText("670 STEREO",  R(akl::compCap2), juce::Justification::centredLeft);
+    g.drawText("1176 RATIO",  R(akl::compCap3), juce::Justification::centredLeft);
+    g.drawText("670 TIME",    R(akl::compCap4), juce::Justification::centredLeft);
+    (void) a1; (void) a2; (void) tc; (void) ri;
 }
 
 //==============================================================================
@@ -500,6 +486,78 @@ void MainView::paintPultecPage(juce::Graphics& g)
     g.setFont(mkFont(9.f));
     g.drawText("boost  +  attenuation at the same frequency = the classic Pultec curve", juce::Rectangle<int>((int) pl.getX(), (int) pl.getBottom() + 14, (int) pl.getWidth(), 12),
                juce::Justification::centred);
+}
+
+//==============================================================================
+// MEQ-5 page
+//==============================================================================
+void MainView::paintMeq5Page(juce::Graphics& g)
+{
+    const auto& k = S();
+    const double sr = proc.getCurrentSampleRate() > 0.0 ? proc.getCurrentSampleRate() : 44100.0;
+    const ak::Meq5Params m5 { getP("meqlm"), getP("meqlmf"), getP("mequm"), getP("mequmf"), getP("meqhm"), getP("meqhmf") };
+    const auto m = ak::makeMeq5(sr, m5);
+    const bool on = getP("meq5on") > 0.5f;
+
+    auto pl = pageGraph.toFloat().reduced(30.f, 6.f).withTrimmedBottom(16.f);
+    g.setColour(k.meterBg);
+    g.fillRoundedRectangle(pl.expanded(4.f), 6.f);
+    gridFreq(g, pl, 20.f, 20000.f, k, true);
+    auto Y = [&](float db) { return pl.getCentreY() - juce::jlimit(-16.f, 16.f, db) / 16.f * pl.getHeight() * 0.5f; };
+    g.setFont(mkFont(9.f));
+    for (int d : { -12, -6, 0, 6, 12 })
+    {
+        g.setColour(juce::Colours::white.withAlpha(d == 0 ? 0.16f : 0.06f));
+        g.drawHorizontalLine((int) Y((float) d), pl.getX(), pl.getRight());
+        g.setColour(k.dim.withAlpha(0.8f));
+        g.drawText(juce::String(d), juce::Rectangle<int>((int) pl.getX() - 30, (int) Y((float) d) - 6, 26, 12), juce::Justification::centredRight);
+    }
+    const float alpha = on ? 1.f : 0.35f;
+    auto band = [&](const ak::BiquadCoeffs& c, juce::Colour col, float w)
+    {
+        juce::Path p;
+        for (int i = 0; i <= 240; ++i)
+        {
+            const float f = 20.f * std::pow(1000.f, (float) i / 240.f);
+            const float x = pl.getX() + pl.getWidth() * (float) i / 240.f;
+            const float y = Y((float) toDb(ak::magnitudeAt(c, f, sr)));
+            if (i == 0) p.startNewSubPath(x, y); else p.lineTo(x, y);
+        }
+        g.setColour(col.withAlpha(alpha * 0.8f));
+        g.strokePath(p, juce::PathStrokeType(w));
+    };
+    band(m.lm, k.accA, 1.1f);
+    band(m.um, k.accB, 1.1f);
+    band(m.hm, k.accC, 1.1f);
+
+    juce::Path total;
+    for (int i = 0; i <= 240; ++i)
+    {
+        const float f = 20.f * std::pow(1000.f, (float) i / 240.f);
+        const float x = pl.getX() + pl.getWidth() * (float) i / 240.f;
+        const float y = Y((float) toDb(ak::magnitudeAt(m.lm, f, sr) * ak::magnitudeAt(m.um, f, sr) * ak::magnitudeAt(m.hm, f, sr)));
+        if (i == 0) total.startNewSubPath(x, y); else total.lineTo(x, y);
+    }
+    g.setColour(k.gold.withAlpha(alpha));
+    g.strokePath(total, juce::PathStrokeType(2.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+    g.setFont(mkFont(9.5f, true));
+    struct Mark { float f; const char* n; juce::Colour c; };
+    const Mark marks[3] = { { m5.lmF, "LM", k.accA }, { m5.umF, "UM", k.accB }, { m5.hmF, "HM", k.accC } };
+    for (const auto& mk : marks)
+    {
+        const float x = pl.getX() + pl.getWidth() * logPos(mk.f, 20.f, 20000.f);
+        g.setColour(mk.c.withAlpha(0.6f * alpha));
+        g.drawVerticalLine((int) x, pl.getY(), pl.getBottom());
+        g.drawText(juce::String(mk.n) + " " + juce::String((int) mk.f) + " Hz",
+                   juce::Rectangle<int>((int) x - 40, (int) pl.getY() + 3, 80, 12), juce::Justification::centred);
+    }
+    if (! on)
+    {
+        g.setColour(k.text);
+        g.setFont(mkFont(13.f, true));
+        g.drawText("MEQ-5 IS OFF  -  press MEQ-5 ON", pl.toNearestInt(), juce::Justification::centred);
+    }
 }
 
 //==============================================================================
@@ -638,9 +696,6 @@ void MainView::paintDeEssPage(juce::Graphics& g)
     g.setColour(grDeEssDb > 0.2f ? k.hot : k.dim);
     g.drawText((grDeEssDb > 0.2f ? "-" : "") + juce::String(grDeEssDb, 1) + " dB", juce::Rectangle<int>((int) hr.getRight() - 120, (int) hr.getBottom() - 26, 112, 22), juce::Justification::centredRight);
 
-    g.setFont(mkFont(9.5f, true).withExtraKerningFactor(0.15f));
-    g.setColour(k.dim);
-    g.drawText("MODE", juce::Rectangle<int>(pageGrid.getX() + 2 * 90 + 4, pageGrid.getY() + 108, 82, 14), juce::Justification::centredLeft);
 }
 
 //==============================================================================
@@ -1003,8 +1058,9 @@ void MainView::paintSpacePage(juce::Graphics& g)
                juce::Rectangle<int>((int) cv.getX() + 10, (int) cv.getBottom() - 20, 400, 14), juce::Justification::centredLeft);
 
     g.setFont(mkFont(9.5f, true).withExtraKerningFactor(0.15f));
-    g.drawText("REVERB", juce::Rectangle<int>(pageGraph.getX(), pageGraph.getY() + 210, 62, 22), juce::Justification::centredLeft);
-    g.drawText("DELAY",  juce::Rectangle<int>(pageGraph.getX(), pageGraph.getY() + 238, 62, 22), juce::Justification::centredLeft);
+    g.setColour(k.dim);
+    g.drawText(page == PgReverb ? "REVERB TYPE" : "DELAY TIME",
+               juce::Rectangle<int>(akl::spaceCap.x, akl::spaceCap.y, akl::spaceCap.w + 30, akl::spaceCap.h), juce::Justification::centredLeft);
 }
 
 } // namespace akui

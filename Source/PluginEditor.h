@@ -7,11 +7,12 @@
 #include <memory>
 #include <vector>
 #include "PluginProcessor.h"
+#include "Layout.h"
 
 namespace akui
 {
-constexpr int kBaseW = 1600;
-constexpr int kBaseH = 900;
+constexpr int kBaseW = akl::kW;
+constexpr int kBaseH = akl::kH;
 
 //==============================================================================
 // Skins: 0 = Digital (neon), 1 = Technical (sober), 2 = Analog (console)
@@ -167,6 +168,7 @@ private:
     void paintEqPage(juce::Graphics&);
     void paintCompPage(juce::Graphics&);
     void paintPultecPage(juce::Graphics&);
+    void paintMeq5Page(juce::Graphics&);
     void paintDeEssPage(juce::Graphics&);
     void paintAirPage(juce::Graphics&);
     void paintFxPage(juce::Graphics&);
@@ -234,6 +236,7 @@ private:
     std::vector<float> scopeL = std::vector<float>(AudiokingsVocalsProcessor::scopeSize, 0.f);
     std::vector<float> scopeR = std::vector<float>(AudiokingsVocalsProcessor::scopeSize, 0.f);
     juce::Image scopeImg;
+    juce::DrawableImage logoDrawable;               // Audio Kings emblem (tinted with the skin colour)
 
     float specTop = -30.f;            // auto-scaled top of the spectrum display (dB)
     // dynamic EQ per node
@@ -249,7 +252,7 @@ private:
     float qStart = 1.f;
 
     // ---- pages of the big panel ----
-    enum Page { PgEq = 0, PgComp, PgPultec, PgDeEss, PgAir, PgFx, PgSpace, kNumPages };
+    enum Page { PgEq = 0, PgComp, PgPultec, PgMeq5, PgDeEss, PgAir, PgFx, PgReverb, PgDelay, kNumPages };
     int page = 0;
     juce::TextButton tabBtns[kNumPages];
     struct PageKnob { std::unique_ptr<akui::Knob> knob; int page = 0, col = 0, row = 0; };
