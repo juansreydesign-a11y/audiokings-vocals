@@ -32,7 +32,7 @@ Compatibility is through the VST3 / AU standards (FL Studio 20.8+, Live 11+, Cub
 
 Factory presets live in `Source/Presets.h` (each one lists only what differs from the defaults in `Source/Params.h`).
 
-## What's new in 3.9.2
+## What's new in 3.9.3
 
 - **Layout rebuilt from a single source of truth** (`Source/Layout.h`): every control's position is a plain
   C++ constant, so a script (`tools/check_layout.py`) can verify automatically that nothing overlaps and

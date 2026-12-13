@@ -2,7 +2,7 @@
 ; Modern dark theme, credits, clean upgrade
 
 #ifndef AppVersion
-  #define AppVersion "3.9.2"
+  #define AppVersion "3.9.3"
 #endif
 #define AppName    "Audiokings Vocals"
 #define Publisher  "JRey | Paranoyz Music - ReVerse - Faraday Audio"
@@ -109,8 +109,6 @@ procedure CurPageChanged(CurPageID: Integer);
 begin
   if WizardForm.InnerPage <> nil then
     WizardForm.InnerPage.Color := ColPanel;
-  if WizardForm.InnerNotebook <> nil then
-    WizardForm.InnerNotebook.Color := ColPanel;
   WizardForm.PageNameLabel.Font.Color := ColGold;
   WizardForm.PageDescriptionLabel.Font.Color := ColViolet;
 end;
@@ -143,7 +141,6 @@ begin
   WizardForm.StatusLabel.Font.Color    := ColViolet;
   WizardForm.FilenameLabel.Font.Color  := ColDim;
   WizardForm.SelectDirLabel.Font.Color := ColViolet;
-  WizardForm.SelectTasksLabel.Font.Color := ColViolet;
   WizardForm.ReadyLabel.Font.Color     := ColViolet;
   WizardForm.ReadyMemo.Font.Color      := ColViolet;
   WizardForm.ReadyMemo.Color           := ColPanel;
