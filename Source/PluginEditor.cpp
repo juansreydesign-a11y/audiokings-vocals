@@ -407,7 +407,7 @@ MainView::MainView(AudiokingsVocalsProcessor& p) : proc(p)
                                                 "Fairchild 670 time constant (1 = fast ... 6 = slow, program dependent)");
     revBtns   = std::make_unique<ChoiceButtons>(proc.apvts, "revtype", juce::StringArray { "ROOM", "PLATE", "HALL", "STUDIO" }, true,
                                                 "Reverb type");
-    dlyBtns   = std::make_unique<ChoiceButtons>(proc.apvts, "delaydiv", juce::StringArray { "1/4", "1/8 DOT", "1/8", "1/16" }, true,
+    dlyBtns   = std::make_unique<ChoiceButtons>(proc.apvts, "delaydiv", juce::StringArray { "1/2", "1/4", "1/8 DOT", "1/8", "1/16" }, true,
                                                 "Delay time (tempo-synced)");
     deMode    = std::make_unique<ChoiceButtons>(proc.apvts, "deessmode", juce::StringArray { "SPLIT", "WIDE" }, false,
                                                 "SPLIT: only the sibilant band is reduced (transparent). WIDE: the whole signal is ducked");

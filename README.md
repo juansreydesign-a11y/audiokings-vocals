@@ -32,7 +32,7 @@ Compatibility is through the VST3 / AU standards (FL Studio 20.8+, Live 11+, Cub
 
 Factory presets live in `Source/Presets.h` (each one lists only what differs from the defaults in `Source/Params.h`).
 
-## What's new in 3.9.3
+## What's new in 3.9.4
 
 - **Layout rebuilt from a single source of truth** (`Source/Layout.h`): every control's position is a plain
   C++ constant, so a script (`tools/check_layout.py`) can verify automatically that nothing overlaps and
@@ -89,6 +89,32 @@ Without secrets the workflow signs ad-hoc. To produce a notarized installer, add
 (Settings -> Secrets and variables -> Actions): `APPLE_CERT_APPLICATION_BASE64`, `APPLE_CERT_INSTALLER_BASE64`,
 `APPLE_CERT_PASSWORD`, `APPLE_DEVELOPER_ID_APP`, `APPLE_DEVELOPER_ID_INSTALLER`, `APPLE_ID`, `APPLE_APP_PASSWORD`, `APPLE_TEAM_ID`.
 An Apple Developer account is required.
+
+## If the plugin loads but audio seems unaffected
+
+We audited the full signal path line by line for 3.9.4 and found no bug that would silence or
+bypass processing outright; every stage correctly reads from and writes back to the audio
+buffer, and the meters update from the same data the engine just processed. If you still see
+no effect and/or a crash when closing the DAW or switching plugins, the most common real-world
+cause is a **stale or duplicate plugin install** the host is loading instead of the new build:
+
+1. Fully quit the DAW first (not just close the project).
+2. Search your drive for every folder named `Audiokings Vocals.vst3` (there is often more than
+   one: `C:\Program Files\Common Files\VST3`, a per-user VST3 folder, or a manually copied
+   test folder) and delete all of them.
+3. Reinstall with the latest Setup.exe.
+4. Reopen the DAW and force a **full** plugin rescan (not an incremental one) - in most DAWs
+   this is a "reset/clear plugin cache" option, since an incremental rescan can keep using
+   cached info about the old binary.
+5. Test on a fresh, empty project: turn OUTPUT all the way down - if you hear no level change
+   and the INPUT LEDs never light up even before touching any knob, audio is not reaching the
+   plugin at all, which points at the host/routing rather than the plugin's DSP.
+
+If the problem persists after a clean reinstall and full rescan, please share: your DAW name
+and version, and - if the crash on close/swap repeats - the faulting module name from Windows'
+Event Viewer (Windows Logs -> Application, around the time of the crash). That name alone (our
+plugin's DLL vs. a JUCE/VST3 SDK module vs. something unrelated) tells us exactly where to look
+next.
 
 ## License note
 

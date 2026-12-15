@@ -160,7 +160,7 @@ void AudiokingsVocalsProcessor::prepareToPlay(double sampleRate, int samplesPerB
         pBassB[c].reset(); pBassA[c].reset(); pTrebB[c].reset(); pTrebA[c].reset();
         meqLm[c].reset(); meqUm[c].reset(); meqHm[c].reset();
         deessGlo[c].reset(); deessGuHi[c].reset();
-        deessBp[c].reset(); aLoPeak[c].reset(); aHiShelf[c].reset();
+        deessBp[c].reset(); aLoPeak[c].reset(); aHiShelf[c].reset(); aHiShelf2[c].reset(); aHiShelf3[c].reset();
         aLoSrc[c].reset(); aLoOut[c].reset(); aLoOut2[c].reset();
         aHiSrc[c].reset(); aHiOut[c].reset(); aHiOut2[c].reset();
         for (int k = 0; k < 4; ++k) { aLoLp[k][c].reset(); aHiLp[k][c].reset(); }
@@ -251,14 +251,21 @@ void AudiokingsVocalsProcessor::updateAirLow(float lf, float amt)
 
 void AudiokingsVocalsProcessor::updateAirHigh(float hf, float amt)
 {
+    // Maag EQ4-style Air band: three high shelves stacked an octave apart. Each one alone is
+    // subtle; stacked, they give the steep, non-harsh lift the real unit is known for.
+    // BUG FIXED in 3.9.4: aHiShelf2/aHiShelf3 were computed here but never applied in
+    // processBlock, so only the first (weakest) shelf was ever audible.
     static const double q8[4] = { 0.5098, 0.6013, 0.9000, 2.5629 };
-    const auto sh = ak::makeBiquad(ak::BQ::HighShelf, sr, (double) hf,         0.7,    (double) (amt * 8.f));
+    const auto sh1 = ak::makeBiquad(ak::BQ::HighShelf, sr, (double) hf,        0.70, (double) (amt * 8.f));
+    const auto sh2 = ak::makeBiquad(ak::BQ::HighShelf, sr, (double) hf * 2.0,  0.65, (double) (amt * 5.f));
+    const auto sh3 = ak::makeBiquad(ak::BQ::HighShelf, sr, (double) hf * 4.0,  0.60, (double) (amt * 3.f));
     const auto hp = ak::makeBiquad(ak::BQ::HighPass,  sr, (double) hf * 0.34,  0.707,  0.0);
     const auto o1 = ak::makeBiquad(ak::BQ::HighPass,  sr, (double) hf * 0.95,  0.5412, 0.0);
     const auto o2 = ak::makeBiquad(ak::BQ::HighPass,  sr, (double) hf * 0.95,  1.3066, 0.0);
     for (int c = 0; c < 2; ++c)
     {
-        aHiShelf[c].c = sh; aHiSrc[c].c = hp; aHiOut[c].c = o1; aHiOut2[c].c = o2;
+        aHiShelf[c].c = sh1; aHiShelf2[c].c = sh2; aHiShelf3[c].c = sh3;
+        aHiSrc[c].c = hp; aHiOut[c].c = o1; aHiOut2[c].c = o2;
         for (int k = 0; k < 4; ++k)
             aHiLp[k][c].c = ak::makeBiquad(ak::BQ::LowPass, sr, (double) hf * 0.58, q8[k], 0.0);
     }
@@ -334,7 +341,7 @@ void AudiokingsVocalsProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
     const float airLow = V(P.airlow), airHigh = V(P.airhigh), fxv = V(P.fx);
     const int revType = juce::jlimit(0, 3, (int) std::lround(V(P.revtype)));
     const float revTone = V(P.revtone), decay = V(P.decay), revMixP = V(P.revmix);
-    const int dlyDiv = juce::jlimit(0, 3, (int) std::lround(V(P.dlydiv)));
+    const int dlyDiv = juce::jlimit(0, 4, (int) std::lround(V(P.dlydiv)));
     const float delayAmt = V(P.delay), delayTone = V(P.delaytone), delayMixP = V(P.delaymix);
     const float outDb = V(P.output);
     const bool auto1176 = V(P.auto1176) > 0.5f, auto670 = V(P.auto670) > 0.5f;
@@ -692,7 +699,9 @@ void AudiokingsVocalsProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
                     for (int k = 0; k < 4; ++k) src = aHiLp[k][c].process(src);          // 3.2 - 5.5 kHz source
                     const float h = aHiOut2[c].process(aHiOut[c].process(cubicHarm(src, aHiEnv[c])));   // harmonics above 9 kHz
                     s += 3.0f * aHi * h;
-                    s = aHiShelf[c].process(s);                                           // +8 dB max boost, never a cut
+                    s = aHiShelf[c].process(s);
+                    s = aHiShelf2[c].process(s);
+                    s = aHiShelf3[c].process(s);   // three Maag-style shelves, stacked an octave apart
                 }
                 x[c] = s;
             }
