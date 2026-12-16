@@ -2,7 +2,7 @@
 ; Modern dark theme, credits, clean upgrade
 
 #ifndef AppVersion
-  #define AppVersion "3.9.4"
+  #define AppVersion "3.9.5"
 #endif
 #define AppName    "Audiokings Vocals"
 #define Publisher  "JRey | Paranoyz Music - ReVerse - Faraday Audio"

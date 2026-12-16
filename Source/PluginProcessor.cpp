@@ -122,6 +122,30 @@ AudiokingsVocalsProcessor::AudiokingsVocalsProcessor()
     P.mequm = get("mequm"); P.mequmf = get("mequmf"); P.meqhm = get("meqhm"); P.meqhmf = get("meqhmf");
     P.revpre = get("revpre"); P.revwidth = get("revwidth"); P.dlywidth = get("dlywidth"); P.dlyhp = get("dlyhp");
 
+    // BUG FIXED in 3.9.5: every one of these 16 pointers (25 slots counting the 5 dynamic-EQ
+    // arrays) was declared and READ in processBlock but never assigned here, so each stayed
+    // nullptr and the very first call to V(P.xxx) on any of them dereferenced a null pointer -
+    // a guaranteed crash on the first sample of the first audio block. That is why audio looked
+    // completely unaffected (the host's crash guard silently skipped every processBlock call,
+    // so the metering code right after it never even ran) and why closing the DAW or swapping
+    // the plugin could bring the host down (tearing down an instance that had been faulting on
+    // every block).
+    P.airboost = get("airboost"); P.autolearn = get("autolearn");
+    P.specres = get("specres"); P.specresf = get("specresf");
+    P.rev1176 = get("rev1176"); P.link670 = get("link670"); P.ac670 = get("ac670");
+    P.revsc = get("revsc"); P.revschp = get("revschp");
+    P.dlysc = get("dlysc"); P.dlyscht = get("dlyscht");
+
+    static const char* dynNids[5] = { "low", "lowmid", "himid", "pres", "air" };
+    for (int i = 0; i < 5; ++i)
+    {
+        P.dynOn[i]  = get((juce::String("dyn") + dynNids[i] + "on").toRawUTF8());
+        P.dynThr[i] = get((juce::String("dyn") + dynNids[i] + "thr").toRawUTF8());
+        P.dynRat[i] = get((juce::String("dyn") + dynNids[i] + "rat").toRawUTF8());
+        P.dynAtk[i] = get((juce::String("dyn") + dynNids[i] + "atk").toRawUTF8());
+        P.dynRel[i] = get((juce::String("dyn") + dynNids[i] + "rel").toRawUTF8());
+    }
+
     loadFactoryPreset(0);   // start on "Pop Voice"
 }
 

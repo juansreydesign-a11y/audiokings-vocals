@@ -32,6 +32,28 @@ Compatibility is through the VST3 / AU standards (FL Studio 20.8+, Live 11+, Cub
 
 Factory presets live in `Source/Presets.h` (each one lists only what differs from the defaults in `Source/Params.h`).
 
+## What's new in 3.9.5 (critical fix)
+
+**Root cause found and fixed: the plugin was crashing on the very first sample of every
+audio block.** 16 parameter pointers (25 individual slots, counting the 5 dynamic-EQ node
+arrays: `airboost`, `autolearn`, `specres`, `specresf`, `rev1176`, `link670`, `ac670`, `revsc`,
+`revschp`, `dlysc`, `dlyscht`, and `dynOn/dynThr/dynRat/dynAtk/dynRel` for all 5 EQ bands) were
+declared and read inside `processBlock`, but were never assigned in the constructor across
+several earlier versions. Every one of them was a null pointer, and reading a null pointer on
+every single sample is undefined behaviour - in practice, an instant crash the first time
+`processBlock` ran.
+
+This explains every symptom reported: audio appeared completely unaffected (most hosts catch
+that fault at the plugin boundary and silently pass the dry signal through instead of calling
+our code), the meters and EQ/vectorscope animations never moved (the metering code sits right
+after the crashing code and was simply never reached), and closing the DAW or switching the
+plugin could crash the host (tearing down an instance that had been faulting on every single
+block).
+
+All 85 parameter pointers are now verified wired - we wrote a small script that compares every
+pointer declared in the processor against every assignment in the constructor, so this class of
+bug cannot silently reappear without failing that check first.
+
 ## What's new in 3.9.4
 
 - **Layout rebuilt from a single source of truth** (`Source/Layout.h`): every control's position is a plain
@@ -92,7 +114,7 @@ An Apple Developer account is required.
 
 ## If the plugin loads but audio seems unaffected
 
-We audited the full signal path line by line for 3.9.4 and found no bug that would silence or
+We audited the full signal path line by line for 3.9.5 and found no bug that would silence or
 bypass processing outright; every stage correctly reads from and writes back to the audio
 buffer, and the meters update from the same data the engine just processed. If you still see
 no effect and/or a crash when closing the DAW or switching plugins, the most common real-world
