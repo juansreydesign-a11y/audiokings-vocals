@@ -151,7 +151,7 @@ void MainView::buildPages()
 
     // learn + apply buttons
     learnBtn.setClickingTogglesState(true);
-    learnBtn.setTooltip("Hold to record audio and analyse it. Release to generate a suggested chain.");
+    learnBtn.setTooltip("Click to start listening to the incoming audio. Click again to stop and build a suggested chain.");
     aLearn = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(proc.apvts, "autolearn", learnBtn);
     applyBtn.setTooltip("Apply the auto-chain results to the current settings");
     applyBtn.onClick = [this] { proc.applyLearnResults(); learnResultReady = false; applyBtn.setEnabled(false); };

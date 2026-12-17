@@ -348,6 +348,67 @@ void AudiokingsVocalsProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
         }
         if (sLL > 1.0e-9 && sRR > 1.0e-9)
             correlationIn.store((float) (sLR / std::sqrt(sLL * sRR)), std::memory_order_relaxed);
+
+        // ---- auto-chain LEARN: analyse the dry input while the LEARN button is held ----
+        // BUG FIXED in 3.9.6: "autolearn" was wired as a pointer but never actually read
+        // anywhere in processBlock, so holding LEARN never accumulated anything, alFrames
+        // stayed at 0 forever, and APPLY CHAIN could never be enabled. This block was meant
+        // to be here from 3.7 onward and was lost during a later rewrite.
+        const bool learnOn = P.autolearn->load() > 0.5f;
+        if (learnOn)
+        {
+            float rms = 0.f, peak = 0.f, hfe = 0.f, lfe = 0.f;
+            for (int i = 0; i < n; ++i)
+            {
+                const float m = 0.5f * (i0[i] + i1[i]);
+                rms += m * m;
+                peak = std::max(peak, std::abs(m));
+                const float hb = alHfDet[0].process(m);
+                const float lb = alLpf[0].process(m);
+                hfe += hb * hb;
+                lfe += lb * lb;
+            }
+            rms = std::sqrt(rms / (float) std::max(1, n));
+            const float dyn = peak > 1e-5f ? rms / peak : 0.f;             // 0 = very dynamic, 1 = already dense
+            const float cf  = peak > 1e-5f ? 20.f * std::log10(peak / (rms + 1e-5f)) : 30.f;  // crest factor, dB
+            alRmsAcc += rms;
+            alPeakAcc = std::max(alPeakAcc, peak);
+            alHfAcc  += std::sqrt(hfe / (float) std::max(1, n));
+            alLfAcc  += std::sqrt(lfe / (float) std::max(1, n));
+            alDynAcc += dyn;
+            alCrAcc  += cf;
+            ++alFrames;
+            wasLearning = true;
+        }
+        else if (wasLearning)
+        {
+            wasLearning = false;
+            if (alFrames > 0)
+            {
+                const float frames  = (float) alFrames;
+                const float rmsDb   = juce::Decibels::gainToDecibels(alRmsAcc / frames, -100.f);
+                const float hfRatio = alHfAcc / (alLfAcc + alHfAcc + 1e-5f);   // 0 = dark, 1 = bright
+                const float dynR    = alDynAcc / frames;                       // 0 = dynamic, 1 = dense
+                const float cf      = alCrAcc / frames;                        // dB crest factor
+
+                const float sugInput = juce::jlimit(-12.f, 12.f, -18.f - rmsDb);          // target ~-18 dBFS RMS
+                const float sugComp  = juce::jlimit(0.f, 80.f, (cf - 6.f) * 4.f);         // more crest = more compression
+                const float sugDeEss = juce::jlimit(0.f, 70.f, hfRatio * 100.f);          // brighter source = more de-essing
+                const float sugAirHi = juce::jlimit(0.f, 60.f, (1.f - hfRatio) * 60.f);   // darker source = more air
+                const float sugDecay = juce::jlimit(10.f, 60.f, 50.f - dynR * 40.f);      // denser source = shorter reverb
+                const float sugFx    = juce::jlimit(0.f, 45.f, dynR * 40.f);              // dense source = a little more glue
+
+                learnSugInput.store(sugInput);
+                learnSugComp.store(sugComp);
+                learnSugDeEss.store(sugDeEss);
+                learnSugAirHi.store(sugAirHi);
+                learnSugDecay.store(sugDecay);
+                learnSugFx.store(sugFx);
+                learnReady.store(true);
+            }
+            alRmsAcc = alPeakAcc = alHfAcc = alLfAcc = alDynAcc = alCrAcc = 0.f;
+            alFrames = 0;
+        }
     }
 
     auto V = [](std::atomic<float>* a) { return a->load(); };

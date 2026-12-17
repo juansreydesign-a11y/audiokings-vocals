@@ -32,6 +32,20 @@ Compatibility is through the VST3 / AU standards (FL Studio 20.8+, Live 11+, Cub
 
 Factory presets live in `Source/Presets.h` (each one lists only what differs from the defaults in `Source/Params.h`).
 
+## What's new in 3.9.6
+
+**LEARN / APPLY CHAIN now actually works.** The "autolearn" parameter was correctly wired as a
+pointer in 3.9.5, but the code that reads it and analyses the incoming audio was never present
+in `processBlock` - it existed only in the description of the feature, not in the file. Holding
+LEARN therefore never accumulated anything, `alFrames` stayed at 0, and APPLY CHAIN could never
+light up.
+
+The analyser is back, anchored on the dry input signal (before any processing, so suggestions
+reflect the source material rather than whatever the plugin is already doing to it): click
+LEARN to start listening, click it again to stop - average level, crest factor and spectral
+balance of what you played are used to suggest Level/Sens, Compress, De-esser, Air High, Decay
+and FX, which APPLY CHAIN then writes to the current settings.
+
 ## What's new in 3.9.5 (critical fix)
 
 **Root cause found and fixed: the plugin was crashing on the very first sample of every
@@ -114,7 +128,7 @@ An Apple Developer account is required.
 
 ## If the plugin loads but audio seems unaffected
 
-We audited the full signal path line by line for 3.9.5 and found no bug that would silence or
+We audited the full signal path line by line for 3.9.6 and found no bug that would silence or
 bypass processing outright; every stage correctly reads from and writes back to the audio
 buffer, and the meters update from the same data the engine just processed. If you still see
 no effect and/or a crash when closing the DAW or switching plugins, the most common real-world

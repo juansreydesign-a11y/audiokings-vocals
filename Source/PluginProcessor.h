@@ -158,6 +158,7 @@ private:
     float alRmsAcc = 0.f, alPeakAcc = 0.f, alHfAcc = 0.f, alLfAcc = 0.f;
     float alDynAcc = 0.f, alCrAcc = 0.f;
     int alFrames = 0;
+    bool wasLearning = false;             // edge-detects the LEARN button release (audio thread only)
     ak::Biquad alLpf[2], alHfDet[2];         // analysis filters
     std::array<float, 18> lastEq {};
     float lastDeF = -1.f, lastDeQ = -1.f, lastDeGlo = -1.f, lastDeGuHi = -1.f, lastAirLo = -1.f, lastAirHi = -1.f, lastAirLF = -1.f, lastAirHF = -1.f;
